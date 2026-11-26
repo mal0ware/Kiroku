@@ -1,6 +1,6 @@
 // deps.hpp — locate external binaries (yt-dlp, ffmpeg) and decide when the
 // daily self-update check is due. Pure path/env logic; the actual download
-// (libcurl) lives in ytmerge.cpp.
+// (libcurl) lives in kiroku.cpp.
 
 #pragma once
 

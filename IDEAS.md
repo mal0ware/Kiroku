@@ -10,7 +10,7 @@ Design notes for features that have been considered but not built. Captured here
 
 ### The problem
 
-> **v2 note (2026-08):** ytmerge now fetches captions via yt-dlp rather than
+> **v2 note (2026-08):** Kiroku now fetches captions via yt-dlp rather than
 > hand-rolled timedtext calls; the per-IP 429 ceiling still exists but breakage
 > from YouTube-side changes is now yt-dlp's problem, not ours.
 
@@ -77,7 +77,7 @@ Conclusion: cookies cannot bypass this block. Documented here so this path isn't
 These were originally on a "smaller improvements" list. All shipped:
 
 1. **Distinct failure reasons** — `ip blocked (429)`, `video unavailable`, `no captions on video`, `no english track`, `network error`, `parse failed`. Completion notification and per-video log both use them.
-2. **Disk cache** at `~/.cache/ytmerge/<id>.txt`, 7-day TTL eviction, `--no-cache` opt-out.
+2. **Disk cache** at `~/.cache/kiroku/<id>.txt`, 7-day TTL eviction, `--no-cache` opt-out.
 3. **`--proxy` flag and `--proxy-list` rotation** with per-proxy cooldown on 429. `HTTPS_PROXY` / `ALL_PROXY` env vars also picked up automatically via libcurl defaults.
 4. **Parallelism** — configurable worker count (default 4). Output ordering is preserved regardless of completion order.
 

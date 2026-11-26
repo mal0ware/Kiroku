@@ -33,13 +33,13 @@ jobs:
         run: make test
 
       - name: Package
-        run: tar -czf ytmerge-linux-x86_64.tar.gz ytmerge
+        run: tar -czf kiroku-linux-x86_64.tar.gz kiroku
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-linux-x86_64
-          path: ytmerge-linux-x86_64.tar.gz
+          name: kiroku-linux-x86_64
+          path: kiroku-linux-x86_64.tar.gz
 
   macos:
     name: Build macOS (macos-latest)
@@ -57,13 +57,13 @@ jobs:
         run: make test
 
       - name: Package
-        run: tar -czf ytmerge-macos-arm64.tar.gz ytmerge
+        run: tar -czf kiroku-macos-arm64.tar.gz kiroku
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-macos-arm64
-          path: ytmerge-macos-arm64.tar.gz
+          name: kiroku-macos-arm64
+          path: kiroku-macos-arm64.tar.gz
 
   windows:
     name: Build Windows (MSYS2 UCRT64)
@@ -98,17 +98,17 @@ jobs:
       - name: Package (exe + runtime DLLs)
         run: |
           mkdir -p stage
-          cp ytmerge.exe stage/
-          ldd ytmerge.exe | awk '/=> \/ucrt64\//{print $3}' | while read -r f; do
+          cp kiroku.exe stage/
+          ldd kiroku.exe | awk '/=> \/ucrt64\//{print $3}' | while read -r f; do
             cp "$f" stage/
           done
-          cd stage && zip ../ytmerge-windows-x86_64.zip ./*
+          cd stage && zip ../kiroku-windows-x86_64.zip ./*
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-windows-x86_64
-          path: ytmerge-windows-x86_64.zip
+          name: kiroku-windows-x86_64
+          path: kiroku-windows-x86_64.zip
 
   release:
     name: Create GitHub Release
@@ -135,7 +135,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           elif [ -f "$notes" ]; then
-            gh release create "$tag" dist/* --title "ytmerge $tag" --notes-file "$notes"
+            gh release create "$tag" dist/* --title "kiroku $tag" --notes-file "$notes"
           else
-            gh release create "$tag" dist/* --title "ytmerge $tag" --generate-notes
+            gh release create "$tag" dist/* --title "kiroku $tag" --generate-notes
           fi

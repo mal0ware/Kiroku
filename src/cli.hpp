@@ -1,4 +1,4 @@
-// cli.hpp — argument parsing for ytmerge v2. Pure aside from the injectable
+// cli.hpp — argument parsing for kiroku v2. Pure aside from the injectable
 // file-existence probe (tests stub it; the app passes the real one).
 
 #pragma once
@@ -29,13 +29,13 @@ inline bool default_file_exists(const std::string& p) {
 }
 
 inline const char* USAGE =
-    "usage: ytmerge [links.txt | URL ...] | ytmerge - | ytmerge\n"
+    "usage: kiroku [links.txt | URL ...] | kiroku - | kiroku\n"
     "\n"
     "Sources (in priority order):\n"
-    "  File            ytmerge links.txt        (any text file containing URLs)\n"
-    "  CLI args        ytmerge \"URL1\" \"URL2\"    (quote URLs in zsh)\n"
-    "  Stdin           cat urls.txt | ytmerge -\n"
-    "  Clipboard       ytmerge                  (default; auto-uses ./links.txt\n"
+    "  File            kiroku links.txt        (any text file containing URLs)\n"
+    "  CLI args        kiroku \"URL1\" \"URL2\"    (quote URLs in zsh)\n"
+    "  Stdin           cat urls.txt | kiroku -\n"
+    "  Clipboard       kiroku                  (default; auto-uses ./links.txt\n"
     "                                            when the clipboard has no URLs)\n"
     "\n"
     "For each video: <out>/<title>.mp4 and <out>/<title>.txt (metadata header +\n"

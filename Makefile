@@ -53,9 +53,9 @@ ifneq (,$(findstring MINGW,$(UNAME_S))$(findstring MSYS,$(UNAME_S)))
   LDFLAGS  += -luser32 -lpthread
 endif
 
-BIN      := ytmerge
-SRC      := src/ytmerge.cpp
-TEST_BIN := ytmerge_tests
+BIN      := kiroku
+SRC      := src/kiroku.cpp
+TEST_BIN := kiroku_tests
 TEST_SRC := tests/test_core.cpp tests/test_v2.cpp
 
 all: $(BIN)

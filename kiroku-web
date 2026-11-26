@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ytmerge-web — start the local browser UI (http://localhost:8765).
+# kiroku-web — start the local browser UI (http://localhost:8765).
 #
-#   ./ytmerge-web               start the server and open the page
-#   ./ytmerge-web --no-open     start without opening a browser tab
-#   ./ytmerge-web install       macOS: run it at login, always on (LaunchAgent)
-#   ./ytmerge-web uninstall     macOS: remove the LaunchAgent
+#   ./kiroku-web               start the server and open the page
+#   ./kiroku-web --no-open     start without opening a browser tab
+#   ./kiroku-web install       macOS: run it at login, always on (LaunchAgent)
+#   ./kiroku-web uninstall     macOS: remove the LaunchAgent
 #
 # Needs only python3 (macOS: `xcode-select --install` or python.org) and curl.
 # yt-dlp is fetched automatically on first run; `brew install ffmpeg` unlocks
@@ -13,9 +13,9 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER="$HERE/web/server.py"
-LABEL="com.ytmerge.web"
+LABEL="com.kiroku.web"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-PORT="${YTMERGE_PORT:-8765}"
+PORT="${KIROKU_PORT:-8765}"
 
 PY="$(command -v python3 || true)"
 if [[ -z "$PY" ]]; then
@@ -41,14 +41,14 @@ case "${1:-}" in
   <key>RunAtLoad</key><true/>
   <!-- Restart on crash only: a clean exit (e.g. "port busy") must not respawn-loop. -->
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-  <key>StandardOutPath</key><string>$HOME/Library/Logs/ytmerge-web.log</string>
-  <key>StandardErrorPath</key><string>$HOME/Library/Logs/ytmerge-web.log</string>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/kiroku-web.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/kiroku-web.log</string>
 </dict>
 </plist>
 EOF
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "ytmerge web now runs at login → http://localhost:$PORT  (log: ~/Library/Logs/ytmerge-web.log)"
+    echo "kiroku web now runs at login → http://localhost:$PORT  (log: ~/Library/Logs/kiroku-web.log)"
     sleep 1 && open "http://localhost:$PORT"
     ;;
   uninstall)

@@ -1,11 +1,11 @@
-# install.ps1 -- Windows installer for ytmerge (mirrors install.sh).
+# install.ps1 -- Windows installer for kiroku (mirrors install.sh).
 #
 # What it does:
 #   1. Locates an existing MSYS2 installation (like install.sh requires Homebrew on macOS).
 #   2. Installs the build deps via pacman: UCRT64 toolchain, curl, nlohmann-json, make, pkgconf.
 #   3. Builds with `make` in the UCRT64 environment.
-#   4. Installs ytmerge.exe plus its required MSYS2 runtime DLLs to
-#      %LOCALAPPDATA%\ytmerge\bin and adds that directory to the user PATH.
+#   4. Installs kiroku.exe plus its required MSYS2 runtime DLLs to
+#      %LOCALAPPDATA%\kiroku\bin and adds that directory to the user PATH.
 #
 # Usage (from a normal PowerShell prompt, in the cloned repo):
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -66,21 +66,21 @@ Invoke-Ucrt64 "pacman -S --needed --noconfirm make pkgconf mingw-w64-ucrt-x86_64
 
 # --- 3. Build ---------------------------------------------------------------
 
-Write-Host "Building ytmerge..."
+Write-Host "Building kiroku..."
 Invoke-Ucrt64 "make clean >/dev/null 2>&1 || true; make"
 
-$exe = Join-Path $RepoDir "ytmerge.exe"
+$exe = Join-Path $RepoDir "kiroku.exe"
 if (-not (Test-Path $exe)) {
-    Write-Host "Error: build did not produce ytmerge.exe." -ForegroundColor Red
+    Write-Host "Error: build did not produce kiroku.exe." -ForegroundColor Red
     exit 1
 }
 
 # --- 4. Install exe + runtime DLLs to a PATH dir ----------------------------
 
-$installDir = Join-Path $env:LOCALAPPDATA "ytmerge\bin"
+$installDir = Join-Path $env:LOCALAPPDATA "kiroku\bin"
 New-Item -ItemType Directory -Force $installDir | Out-Null
 
-Copy-Item $exe (Join-Path $installDir "ytmerge.exe") -Force
+Copy-Item $exe (Join-Path $installDir "kiroku.exe") -Force
 
 # The MinGW-built exe depends on MSYS2 UCRT64 DLLs (libcurl-4, libstdc++-6, ...).
 # Enumerate them with ldd and copy them next to the exe so it runs from any shell.
@@ -88,7 +88,7 @@ Write-Host "Copying required MSYS2 runtime DLLs..."
 $env:MSYSTEM = "UCRT64"; $env:CHERE_INVOKING = "1"
 Push-Location $RepoDir
 try {
-    $lddCmd = 'ldd ytmerge.exe | awk ''/=> \/ucrt64\//{print $3}'' | while read -r f; do cygpath -w "$f"; done'
+    $lddCmd = 'ldd kiroku.exe | awk ''/=> \/ucrt64\//{print $3}'' | while read -r f; do cygpath -w "$f"; done'
     $dllPaths = & $bash -lc $lddCmd
     if ($LASTEXITCODE -ne 0) { throw "ldd failed (exit $LASTEXITCODE)" }
 } finally {
@@ -104,7 +104,7 @@ foreach ($dll in @($dllPaths)) {
         $copied++
     }
 }
-Write-Host "Copied ytmerge.exe + $copied DLLs to $installDir"
+Write-Host "Copied kiroku.exe + $copied DLLs to $installDir"
 
 # --- 5. Ensure install dir is on the user PATH ------------------------------
 
@@ -119,12 +119,12 @@ if (($userPath -split ";") -notcontains $installDir) {
 # --- 6. Smoke test ----------------------------------------------------------
 
 Write-Host ""
-& (Join-Path $installDir "ytmerge.exe") --help
+& (Join-Path $installDir "kiroku.exe") --help
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Warning: 'ytmerge --help' exited with code $LASTEXITCODE." -ForegroundColor Yellow
+    Write-Host "Warning: 'kiroku --help' exited with code $LASTEXITCODE." -ForegroundColor Yellow
     exit 1
 }
 
 Write-Host ""
-Write-Host "Done. Open a new terminal and test with: copy a YouTube URL, then run ``ytmerge``"
+Write-Host "Done. Open a new terminal and test with: copy a YouTube URL, then run ``kiroku``"
 Write-Host "Next: bind it to a hotkey (PowerToys Keyboard Manager or AutoHotkey -- see README)."

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where ytmerge goes from "a small CLI that works" to "the obvious tool for turning
+Where Kiroku goes from "a small CLI that works" to "the obvious tool for turning
 a pile of YouTube links into LLM-ready text." The current release is a single
 binary that fetches and merges transcripts in parallel, with a proxy pool and a
 disk cache. The pure logic now lives in `src/core.hpp` behind a unit-test suite,
@@ -50,7 +50,7 @@ Scope decisions to make first:
 
 Testability: the orchestration (when to fall back, how to fan out audio vs.
 transcribe work, cache interplay) is pure logic and belongs in `core.hpp`
-behind unit tests. The subprocess calls stay in `ytmerge.cpp` behind the same
+behind unit tests. The subprocess calls stay in `kiroku.cpp` behind the same
 seam the clipboard/network code already uses.
 
 ### 2. Structured machine-readable output — **S (3-5 days)**
@@ -78,7 +78,7 @@ barrier.
 
 ### 4. Homebrew tap — **S (2-4 days)**
 
-`brew install mal0ware/tap/ytmerge` for macOS and Linuxbrew. A
+`brew install mal0ware/tap/kiroku` for macOS and Linuxbrew. A
 `homebrew-tap` repo with a formula that builds from a release tarball via CMake,
 declares `curl` + `nlohmann-json` (or uses the vendored copy), and runs
 `ctest` in the formula's `test do` block. Cut a tagged release first so the
@@ -86,14 +86,14 @@ formula has a stable URL + sha256 to point at.
 
 ### 5. winget package — **S (2-4 days)**
 
-`winget install ytmerge`. Needs a tagged release with a built `ytmerge.exe`
+`winget install kiroku`. Needs a tagged release with a built `kiroku.exe`
 (the CI matrix already produces the Windows binary), a manifest submitted to
 `microsoft/winget-pkgs`, and a documented build provenance. Pairs well with a
 proper `install.ps1` so the from-source path on Windows stops being manual.
 
 ### 6. AUR package — **XS-S (1-3 days)**
 
-`yay -S ytmerge` for Arch users. A `PKGBUILD` that builds via CMake and depends
+`yay -S kiroku` for Arch users. A `PKGBUILD` that builds via CMake and depends
 on `curl`. Cheapest of the three packaging tracks because the AUR is just a git
 repo with a build script; mostly a matter of getting `depends`/`makedepends`
 right and adding a `check()` that runs the tests.
@@ -114,7 +114,7 @@ done.
 ### 8. Watch-later / playlist batch mode — **M (1-2 weeks)**
 
 Accept a playlist or channel URL and expand it to its member video IDs before
-fetching (`ytmerge "https://youtube.com/playlist?list=..."`). The natural input
+fetching (`kiroku "https://youtube.com/playlist?list=..."`). The natural input
 for the research-synthesis use case the tool exists to serve: "summarize
 everything in this playlist." Watch-Later specifically requires authentication
 (it's a private list), so scope that as a follow-on that reuses the
@@ -133,7 +133,7 @@ With structured output in place:
   clipboard output is drop-in ready for a specific downstream workflow.
 - **Token-aware chunking.** Split the merged output at model context limits with
   clean per-video boundaries, so a 30-video batch doesn't silently overflow.
-- **MCP server mode.** Expose ytmerge as a Model Context Protocol tool so an
+- **MCP server mode.** Expose Kiroku as a Model Context Protocol tool so an
   agent can request transcripts directly. The pure `core.hpp` seam makes this a
   thin adapter rather than a rewrite.
 
@@ -141,7 +141,7 @@ With structured output in place:
 
 `--out FILE`, `--out -` (stdout), and per-video file splitting
 (`--split-dir DIR`). The clipboard is the right default for the Shortcuts.app
-flow, but file/stdout sinks make ytmerge composable in larger pipelines.
+flow, but file/stdout sinks make Kiroku composable in larger pipelines.
 
 ---
 

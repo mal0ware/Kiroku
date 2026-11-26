@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(ytmerge
+project(kiroku
     VERSION 0.1.0
     DESCRIPTION "Merge YouTube transcripts onto the clipboard"
     LANGUAGES CXX)
@@ -15,8 +15,8 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-option(YTMERGE_BUILD_APP   "Build the ytmerge CLI (requires libcurl)" ON)
-option(YTMERGE_BUILD_TESTS "Build the unit tests"                     ON)
+option(KIROKU_BUILD_APP   "Build the kiroku CLI (requires libcurl)" ON)
+option(KIROKU_BUILD_TESTS "Build the unit tests"                     ON)
 
 # Warnings, kept consistent with the Makefile.
 if(MSVC)
@@ -38,22 +38,22 @@ target_include_directories(nlohmann_json_vendored
 
 # ─── App target ────────────────────────────────────────────────────────────────
 
-if(YTMERGE_BUILD_APP)
+if(KIROKU_BUILD_APP)
     find_package(CURL REQUIRED)
 
-    add_executable(ytmerge src/ytmerge.cpp)
-    target_link_libraries(ytmerge PRIVATE CURL::libcurl nlohmann_json_vendored)
+    add_executable(kiroku src/kiroku.cpp)
+    target_link_libraries(kiroku PRIVATE CURL::libcurl nlohmann_json_vendored)
 
     find_package(Threads REQUIRED)
-    target_link_libraries(ytmerge PRIVATE Threads::Threads)
+    target_link_libraries(kiroku PRIVATE Threads::Threads)
 
     # Windows clipboard uses the Win32 user32 API directly.
     if(WIN32)
-        target_link_libraries(ytmerge PRIVATE user32)
+        target_link_libraries(kiroku PRIVATE user32)
     endif()
 
     include(GNUInstallDirs)
-    install(TARGETS ytmerge RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(TARGETS kiroku RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
 # ─── Tests target ──────────────────────────────────────────────────────────────
@@ -62,14 +62,14 @@ endif()
 # libcurl nor threads — they build and run on any toolchain with the vendored
 # headers. doctest is vendored at tests/doctest.h.
 
-if(YTMERGE_BUILD_TESTS)
+if(KIROKU_BUILD_TESTS)
     enable_testing()
 
-    add_executable(ytmerge_tests tests/test_core.cpp)
-    target_link_libraries(ytmerge_tests PRIVATE nlohmann_json_vendored)
+    add_executable(kiroku_tests tests/test_core.cpp)
+    target_link_libraries(kiroku_tests PRIVATE nlohmann_json_vendored)
     # Vendored doctest lives in tests/; mark it SYSTEM so its macro-heavy header
     # doesn't drown the build log in warnings under -Wall/-Wextra or /W4.
-    target_include_directories(ytmerge_tests SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    target_include_directories(kiroku_tests SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
-    add_test(NAME core_unit_tests COMMAND ytmerge_tests)
+    add_test(NAME core_unit_tests COMMAND kiroku_tests)
 endif()

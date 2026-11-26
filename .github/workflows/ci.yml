@@ -27,7 +27,7 @@ jobs:
         run: make test
 
       - name: Smoke test (--help)
-        run: ./ytmerge --help
+        run: ./kiroku --help
 
       - name: Web UI unit tests
         run: python3 -m unittest discover -s tests -p 'test_web.py'
@@ -35,8 +35,8 @@ jobs:
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-linux-x86_64
-          path: ytmerge
+          name: kiroku-linux-x86_64
+          path: kiroku
 
   macos:
     name: macOS (macos-latest)
@@ -54,13 +54,13 @@ jobs:
         run: make test
 
       - name: Smoke test (--help)
-        run: ./ytmerge --help
+        run: ./kiroku --help
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-macos-arm64
-          path: ytmerge
+          name: kiroku-macos-arm64
+          path: kiroku
 
   windows:
     name: Windows (MSYS2 UCRT64)
@@ -90,10 +90,10 @@ jobs:
         run: make test
 
       - name: Smoke test (--help)
-        run: ./ytmerge.exe --help
+        run: ./kiroku.exe --help
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: ytmerge-windows-x86_64
-          path: ytmerge.exe
+          name: kiroku-windows-x86_64
+          path: kiroku.exe

@@ -1,13 +1,13 @@
-// ytmerge — YouTube URLs in → per-video mp4 + transcript docs, merged
+// kiroku — YouTube URLs in → per-video mp4 + transcript docs, merged
 // transcripts on the clipboard. Downloads and metadata are driven by yt-dlp
 // (bootstrapped automatically); parsing/composition logic lives in the
 // headers below so it can be unit-tested without the network.
 //
 // Sources, in priority order:
-//   1. File:        ytmerge links.txt   (any text file containing URLs)
-//   2. CLI args:     ytmerge URL [URL ...]
-//   3. Stdin:        cat urls.txt | ytmerge -
-//   4. Clipboard:    ytmerge   (default; auto-uses ./links.txt when the
+//   1. File:        kiroku links.txt   (any text file containing URLs)
+//   2. CLI args:     kiroku URL [URL ...]
+//   3. Stdin:        cat urls.txt | kiroku -
+//   4. Clipboard:    kiroku   (default; auto-uses ./links.txt when the
 //                    clipboard has no URLs)
 //
 // Flags:
@@ -244,7 +244,7 @@ void notify(const std::string& msg) {
     std::string safe = msg;
     std::replace(safe.begin(), safe.end(), '"', '\'');
     const std::string script =
-        "display notification \"" + safe + "\" with title \"ytmerge\"";
+        "display notification \"" + safe + "\" with title \"kiroku\"";
     run_capture({"/usr/bin/osascript", "-e", script});
     std::cerr << msg << '\n';
 }
@@ -272,7 +272,7 @@ void write_clipboard(const std::string& s) {
 }
 
 void notify(const std::string& msg) {
-    run_capture({"notify-send", "ytmerge", msg});
+    run_capture({"notify-send", "kiroku", msg});
     std::cerr << msg << '\n';
 }
 
@@ -334,7 +334,7 @@ void notify(const std::string& msg) {
 }
 
 #else
-  #error "Unsupported platform — add clipboard/notify for this OS in src/ytmerge.cpp"
+  #error "Unsupported platform — add clipboard/notify for this OS in src/kiroku.cpp"
 #endif
 
 // ─── Disk cache v2 ──────────────────────────────────────────────────────────
@@ -697,7 +697,7 @@ int main(int argc, char** argv) {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     auto ytdlp_path = ensure_ytdlp();
     if (!ytdlp_path) {
-        notify("ytmerge: yt-dlp unavailable — cannot continue");
+        notify("kiroku: yt-dlp unavailable — cannot continue");
         curl_global_cleanup();
         return 1;
     }

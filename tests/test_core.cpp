@@ -112,28 +112,28 @@ const char* fake_getenv(const char* name) {
 
 TEST_CASE("cache_entry_path: appends <id>.txt under the dir") {
     namespace fs = std::filesystem;
-    auto p = core::cache_entry_path(fs::path("base") / "ytmerge", "dQw4w9WgXcQ");
+    auto p = core::cache_entry_path(fs::path("base") / "kiroku", "dQw4w9WgXcQ");
     CHECK(p.filename().string() == "dQw4w9WgXcQ.txt");
-    CHECK(p.parent_path().filename().string() == "ytmerge");
+    CHECK(p.parent_path().filename().string() == "kiroku");
 }
 
 #if !defined(_WIN32)
 TEST_CASE("cache_dir: XDG_CACHE_HOME wins when set (POSIX)") {
     g_env = {{"XDG_CACHE_HOME", "/custom/cache"}, {"HOME", "/home/u"}};
     auto p = core::cache_dir(&fake_getenv);
-    CHECK(p == std::filesystem::path("/custom/cache") / "ytmerge");
+    CHECK(p == std::filesystem::path("/custom/cache") / "kiroku");
 }
 
 TEST_CASE("cache_dir: falls back to HOME/.cache when XDG unset (POSIX)") {
     g_env = {{"HOME", "/home/u"}};
     auto p = core::cache_dir(&fake_getenv);
-    CHECK(p == std::filesystem::path("/home/u") / ".cache" / "ytmerge");
+    CHECK(p == std::filesystem::path("/home/u") / ".cache" / "kiroku");
 }
 
 TEST_CASE("cache_dir: empty XDG_CACHE_HOME is treated as unset (POSIX)") {
     g_env = {{"XDG_CACHE_HOME", ""}, {"HOME", "/home/u"}};
     auto p = core::cache_dir(&fake_getenv);
-    CHECK(p == std::filesystem::path("/home/u") / ".cache" / "ytmerge");
+    CHECK(p == std::filesystem::path("/home/u") / ".cache" / "kiroku");
 }
 
 TEST_CASE("cache_dir: no HOME yields empty path (POSIX)") {
@@ -145,13 +145,13 @@ TEST_CASE("cache_dir: LOCALAPPDATA wins when set (Windows)") {
     g_env = {{"LOCALAPPDATA", "C:/Users/u/AppData/Local"},
              {"USERPROFILE", "C:/Users/u"}};
     auto p = core::cache_dir(&fake_getenv);
-    CHECK(p == std::filesystem::path("C:/Users/u/AppData/Local") / "ytmerge" / "cache");
+    CHECK(p == std::filesystem::path("C:/Users/u/AppData/Local") / "kiroku" / "cache");
 }
 
 TEST_CASE("cache_dir: falls back to USERPROFILE (Windows)") {
     g_env = {{"USERPROFILE", "C:/Users/u"}};
     auto p = core::cache_dir(&fake_getenv);
-    CHECK(p == std::filesystem::path("C:/Users/u") / "ytmerge" / "cache");
+    CHECK(p == std::filesystem::path("C:/Users/u") / "kiroku" / "cache");
 }
 
 TEST_CASE("cache_dir: no base env yields empty path (Windows)") {

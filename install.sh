@@ -64,19 +64,19 @@ case "$OS" in
         ;;
     *)
         echo "Unsupported OS: $OS" >&2
-        echo "ytmerge supports macOS, Linux, and Windows (via MSYS2). See README." >&2
+        echo "kiroku supports macOS, Linux, and Windows (via MSYS2). See README." >&2
         exit 1
         ;;
 esac
 
-echo "Building ytmerge..."
+echo "Building kiroku..."
 make clean >/dev/null 2>&1 || true
 make
 
-echo "Installing ytmerge to ~/.local/bin..."
+echo "Installing kiroku to ~/.local/bin..."
 mkdir -p "$HOME/.local/bin"
-cp ytmerge "$HOME/.local/bin/ytmerge"
-chmod +x "$HOME/.local/bin/ytmerge"
+cp kiroku "$HOME/.local/bin/kiroku"
+chmod +x "$HOME/.local/bin/kiroku"
 
 echo ""
 echo "Done."
@@ -94,8 +94,8 @@ if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
     echo ""
 fi
 
-echo "Test with: copy a YouTube URL, then run \`ytmerge\`"
+echo "Test with: copy a YouTube URL, then run \`kiroku\`"
 case "$OS" in
     Darwin) echo "Next: open Shortcuts.app to bind it to a keyboard shortcut. See README." ;;
-    Linux)  echo "Next: bind \`ytmerge\` to a keyboard shortcut via your DE's settings (GNOME Keyboard, KDE Shortcuts, etc.)." ;;
+    Linux)  echo "Next: bind \`kiroku\` to a keyboard shortcut via your DE's settings (GNOME Keyboard, KDE Shortcuts, etc.)." ;;
 esac

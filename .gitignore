@@ -1,6 +1,6 @@
 # Build output
-ytmerge
-ytmerge_tests
+kiroku
+kiroku_tests
 *.o
 *.dSYM/
 build/
@@ -14,8 +14,8 @@ build/
 # macOS
 .DS_Store
 dist/
-ytmerge.exe
-ytmerge_tests.exe
+kiroku.exe
+kiroku_tests.exe
 .superpowers/
 
 __pycache__/

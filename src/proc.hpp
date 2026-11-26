@@ -61,7 +61,7 @@ inline std::filesystem::path temp_base() {
     std::error_code ec;
     auto dir = std::filesystem::temp_directory_path(ec);
     if (ec) dir = ".";
-    return dir / ("ytmerge_p" + std::to_string(pid) + "_" + std::to_string(seq++));
+    return dir / ("kiroku_p" + std::to_string(pid) + "_" + std::to_string(seq++));
 }
 
 #if defined(_WIN32)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ytmerge</title>
+<title>Kiroku</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e5484d'/><path d='M12 9.5v13l11-6.5z' fill='white'/></svg>">
 <style>
   :root {
@@ -117,7 +117,7 @@
 <body>
 <main>
   <header>
-    <h1>yt<span>merge</span></h1>
+    <h1>kiro<span>ku</span></h1>
     <span class="sub">links in → videos &amp; transcripts out</span>
     <span class="pill" id="pill">local · 127.0.0.1</span>
   </header>
@@ -160,14 +160,28 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
-let ids = store.get("ytmerge.ids", []);
+// Kiroku used to be called ytmerge. Carry a list saved under the old name over
+// once, so a rename doesn't empty the page. The old keys are left in place.
+try {
+  if (!localStorage.getItem("kiroku.migrated")) {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k.startsWith("ytmerge.")) continue;
+      const to = "kiroku." + k.slice("ytmerge.".length);
+      if (localStorage.getItem(to) === null) localStorage.setItem(to, localStorage.getItem(k));
+    }
+    localStorage.setItem("kiroku.migrated", "1");
+  }
+} catch {}
+
+let ids = store.get("kiroku.ids", []);
 let videos = {};          // id -> server state
 let downloads = {};       // "id:kind" -> server state
 const wanted = new Set(); // "id:kind" downloads the user asked for and hasn't received yet
 let pollTimer = null, autoCopyArmed = false, ffmpeg = true;
 let ytdlp = null;         // server's view of the yt-dlp in use (version, age, how to update)
 
-$("autocopy").checked = store.get("ytmerge.autocopy", true);
+$("autocopy").checked = store.get("kiroku.autocopy", true);
 
 // Markers are opt-in: with them off the list looks and orders exactly as before.
 const MARKS = {
@@ -175,22 +189,22 @@ const MARKS = {
   new:  { label: "● New",   badge: "New",    title: "Not looked at yet" },
   done: { label: "✓ Done",  badge: "Done",   title: "Finished — sinks to the bottom" },
 };
-let marks = store.get("ytmerge.marks", {});   // id -> "pin" | "new" | "done"
+let marks = store.get("kiroku.marks", {});   // id -> "pin" | "new" | "done"
 let filter = "all";
-$("markers").checked = store.get("ytmerge.markers", false);
-$("markers").onchange = (e) => { store.set("ytmerge.markers", e.target.checked); filter = "all"; render(); };
+$("markers").checked = store.get("kiroku.markers", false);
+$("markers").onchange = (e) => { store.set("kiroku.markers", e.target.checked); filter = "all"; render(); };
 const markersOn = () => $("markers").checked;
-const saveMarks = () => store.set("ytmerge.marks", marks);
+const saveMarks = () => store.set("kiroku.marks", marks);
 function forget(gone) {
   for (const i of gone) { delete marks[i]; delete added[i]; }
-  saveMarks(); store.set("ytmerge.added", added);
+  saveMarks(); store.set("kiroku.added", added);
 }
 
 // The user's order of videos and named dividers ("div:<n>"); videos not in it yet go at the end.
-let layout = store.get("ytmerge.layout", []);
-let dividers = store.get("ytmerge.dividers", {});  // "div:<n>" -> name
-let added = store.get("ytmerge.added", {});        // id -> day it was added, "YYYY-MM-DD"
-const saveLayout = () => { store.set("ytmerge.layout", layout); store.set("ytmerge.dividers", dividers); };
+let layout = store.get("kiroku.layout", []);
+let dividers = store.get("kiroku.dividers", {});  // "div:<n>" -> name
+let added = store.get("kiroku.added", {});        // id -> day it was added, "YYYY-MM-DD"
+const saveLayout = () => { store.set("kiroku.layout", layout); store.set("kiroku.dividers", dividers); };
 const today = (t = new Date()) => t.toLocaleDateString("en-CA");
 const isDiv = (k) => k.startsWith("div:");
 
@@ -238,7 +252,7 @@ function rows() {
 
 // "Just now" marks the latest batch you added, for a while; the next batch takes it over.
 const JUST_NOW_MS = 30 * 60 * 1000;
-let justNow = store.get("ytmerge.justnow", null);  // { ids, at }
+let justNow = store.get("kiroku.justnow", null);  // { ids, at }
 const nowSet = () => new Set(justNow && Date.now() - justNow.at < JUST_NOW_MS ? justNow.ids : []);
 
 function withDayLines(list) {
@@ -260,7 +274,7 @@ function withDayLines(list) {
   return list.flatMap((r, i) => (startAt.has(i) ? [{ type: "day", label: startAt.get(i) }, r] : [r]));
 }
 const shownIds = () => rows().filter((r) => r.type === "video").map((r) => r.id);
-$("autocopy").onchange = (e) => store.set("ytmerge.autocopy", e.target.checked);
+$("autocopy").onchange = (e) => store.set("kiroku.autocopy", e.target.checked);
 
 function toast(msg, ms = 2200) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
@@ -279,18 +293,18 @@ async function submit(text, { refresh = false, note = "", empty = "No YouTube li
   if (!text.trim()) return;
   let res;
   try { res = await api("/api/videos", { text, refresh }); }
-  catch { return toast("Can't reach the ytmerge server — is it still running?"); }
+  catch { return toast("Can't reach the Kiroku server — is it still running?"); }
   if (!res.ids.length) return toast(empty + note, note ? 8000 : undefined);
   const fresh = res.ids.filter((i) => !ids.includes(i));
   ids = refresh ? ids : [...ids, ...fresh];
   if (fresh.length) {
     filter = "all";
     for (const i of fresh) added[i] ??= today();
-    store.set("ytmerge.added", added);
+    store.set("kiroku.added", added);
     justNow = { ids: fresh, at: Date.now() };
-    store.set("ytmerge.justnow", justNow);
+    store.set("kiroku.justnow", justNow);
   }
-  store.set("ytmerge.ids", ids);
+  store.set("kiroku.ids", ids);
   $("input").value = "";
   autoCopyArmed = true;
   toast((fresh.length ? `Fetching ${fresh.length} video${fresh.length > 1 ? "s" : ""}…`
@@ -303,7 +317,7 @@ async function pasteGo() {
   catch { $("input").focus(); toast("Clipboard blocked — press ⌘V in the box instead."); }
 }
 
-// Ask the ytmerge tabs extension (extension/ in the repo) for the live tab list.
+// Ask the Kiroku tabs extension (extension/ in the repo) for the live tab list.
 // It acknowledges at once, so when it isn't installed this costs a short wait.
 // Resolves to the extension's { urls } or { error }, or null if it isn't there.
 function extensionTabs() {
@@ -313,12 +327,12 @@ function extensionTabs() {
     function finish(value) { clearTimeout(timer); removeEventListener("message", onMessage); resolve(value); }
     function onMessage(e) {
       if (e.source !== window || e.origin !== location.origin || e.data?.id !== id) return;
-      if (e.data.type === "ytmerge:tabs-ack") {
+      if (e.data.type === "kiroku:tabs-ack") {
         clearTimeout(timer); timer = setTimeout(() => finish({ error: "timed out" }), 5000);
-      } else if (e.data.type === "ytmerge:tabs") finish(e.data);
+      } else if (e.data.type === "kiroku:tabs") finish(e.data);
     }
     addEventListener("message", onMessage);
-    postMessage({ type: "ytmerge:tabs-request", id }, location.origin);
+    postMessage({ type: "kiroku:tabs-request", id }, location.origin);
   });
 }
 
@@ -344,9 +358,9 @@ async function tabsGo() {
     const r = await fetch("/api/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     res = await r.json();
     if (!r.ok) return toast(`Can't read your tabs: ${res.error || "no browser session found"}.`, 8000);
-  } catch { return toast("Can't reach the ytmerge server — is it still running?"); }
+  } catch { return toast("Can't reach the Kiroku server — is it still running?"); }
   const note = res.asOf ? ` These are your tabs as of ${clock(res.asOf)}: the browser locks the live list ` +
-                          "while it's open. Install the ytmerge tabs extension for live tabs." : "";
+                          "while it's open. Install the Kiroku tabs extension for live tabs." : "";
   const empty = `No YouTube videos open in ${res.browser}.`;
   if (!res.ids.length) return toast(empty + note, note ? 8000 : undefined);
   submit(res.ids.map((i) => `v=${i}`).join(" "), { note, empty });
@@ -532,7 +546,7 @@ $("list").addEventListener("click", (e) => {
   else if (act === "txt") saveText(`${safeName(v.title)}.txt`, transcriptOf(v));
   else if (act === "dl") download(id, kind);
   else if (act === "retry") submit(`v=${id}`, { refresh: true });
-  else if (act === "remove") { ids = ids.filter((i) => i !== id); store.set("ytmerge.ids", ids); forget([id]); render(); }
+  else if (act === "remove") { ids = ids.filter((i) => i !== id); store.set("kiroku.ids", ids); forget([id]); render(); }
   else if (act === "undiv") { delete dividers[b.dataset.key]; saveLayout(); render(); }
   else if (act === "mark") {
     if (marks[id] === b.dataset.mark) delete marks[id]; else marks[id] = b.dataset.mark;
@@ -603,12 +617,12 @@ $("go").onclick = () => submit($("input").value);
 $("pasteGo").onclick = pasteGo;
 $("tabsGo").onclick = tabsGo;
 $("copyAll").onclick = () => { const d = allDocs(); copy(d.join("\n"), `${d.length} transcript${d.length > 1 ? "s" : ""}`); };
-$("saveAll").onclick = () => saveText(`ytmerge-${new Date().toISOString().slice(0, 10)}.txt`, allDocs().join("\n"));
+$("saveAll").onclick = () => saveText(`kiroku-${new Date().toISOString().slice(0, 10)}.txt`, allDocs().join("\n"));
 $("dlAllVideo").onclick = () => shownIds().forEach((i) => download(i, "video"));
 $("dlAllAudio").onclick = () => shownIds().forEach((i) => download(i, "audio"));
 $("clear").onclick = () => {
   forget(ids); ids = []; layout = []; dividers = {};
-  store.set("ytmerge.ids", ids); saveLayout(); render();
+  store.set("kiroku.ids", ids); saveLayout(); render();
 };
 $("addDiv").onclick = () => {
   const key = `div:${Date.now()}`;

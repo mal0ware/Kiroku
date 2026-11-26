@@ -8,7 +8,7 @@ current page: no back/forward history and no closed tabs. The browser stays
 untouched; nothing needs to be installed or relaunched.
 
 Windows is the exception: a running browser locks its live session file, so
-only an older snapshot can be read (see read_tabs). The page asks the ytmerge
+only an older snapshot can be read (see read_tabs). The page asks the kiroku
 tabs extension (extension/ in the repo) first, which reads tabs live.
 """
 
@@ -181,7 +181,7 @@ def read_tabs(path: Path) -> tuple[list[str], float | None]:
             continue
         return _tab_urls(data), (None if candidate == path else candidate.stat().st_mtime)
     raise LookupError("the browser has its session file locked (Windows does this while it's "
-                      "open) and there's no older snapshot yet; the ytmerge tabs extension "
+                      "open) and there's no older snapshot yet; the kiroku tabs extension "
                       "reads open tabs live")
 
 

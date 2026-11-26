@@ -1,8 +1,8 @@
-// core.hpp — pure, network-free logic shared by the ytmerge app and its tests.
+// core.hpp — pure, network-free logic shared by the kiroku app and its tests.
 //
 // Everything in here is deterministic: string parsing, JSON walking, and path
 // computation. No libcurl, no clipboard, no threads, no file I/O. The app
-// (src/ytmerge.cpp) includes this header; so does tests/test_core.cpp.
+// (src/kiroku.cpp) includes this header; so does tests/test_core.cpp.
 
 #pragma once
 
@@ -46,8 +46,8 @@ inline std::vector<std::string> extract_video_ids(const std::string& text) {
 // ─── Cache key / path logic ─────────────────────────────────────────────────
 //
 // Layout: <cache_dir>/<video_id>.txt
-//   Windows: %LOCALAPPDATA%\ytmerge\cache (falls back to %USERPROFILE%)
-//   POSIX:   $XDG_CACHE_HOME/ytmerge, else $HOME/.cache/ytmerge
+//   Windows: %LOCALAPPDATA%\kiroku\cache (falls back to %USERPROFILE%)
+//   POSIX:   $XDG_CACHE_HOME/kiroku, else $HOME/.cache/kiroku
 // The env lookup is injectable so tests can exercise the fallback chain
 // without mutating the process environment.
 
@@ -61,15 +61,15 @@ inline std::filesystem::path cache_dir(GetEnvFn get_env = &default_getenv) {
     const char* base = get_env("LOCALAPPDATA");
     if (!base) base = get_env("USERPROFILE");
     if (!base) return {};
-    return std::filesystem::path(base) / "ytmerge" / "cache";
+    return std::filesystem::path(base) / "kiroku" / "cache";
 #else
     // XDG_CACHE_HOME wins on Linux when set; macOS falls through to ~/.cache,
     // which keeps the path identical between the two POSIX targets.
     const char* xdg = get_env("XDG_CACHE_HOME");
-    if (xdg && *xdg) return std::filesystem::path(xdg) / "ytmerge";
+    if (xdg && *xdg) return std::filesystem::path(xdg) / "kiroku";
     const char* home = get_env("HOME");
     if (!home) return {};
-    return std::filesystem::path(home) / ".cache" / "ytmerge";
+    return std::filesystem::path(home) / ".cache" / "kiroku";
 #endif
 }
 

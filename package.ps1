@@ -1,17 +1,17 @@
 # package.ps1 -- assemble a self-contained, yt-bat-style app folder.
 #
-# Output layout (dist\ytmerge by default):
+# Output layout (dist\kiroku by default):
 #   links.txt     paste YouTube links here
 #   RUN.bat       double-click: mp4 + transcript per link into downloaded\
 #   README.txt    thirty-second orientation
 #   more\         presets: transcripts-only, mp3, audio, update
-#   app\          ytmerge.exe + MSYS2 runtime DLLs (the machinery; not user-facing)
+#   app\          kiroku.exe + MSYS2 runtime DLLs (the machinery; not user-facing)
 #
 # The folder is portable: copy it anywhere, it just works. No PATH changes.
 #
 # Usage (from a normal PowerShell prompt, in the cloned repo):
 #   powershell -ExecutionPolicy Bypass -File .\package.ps1
-#   powershell -ExecutionPolicy Bypass -File .\package.ps1 -OutDir D:\apps\ytmerge
+#   powershell -ExecutionPolicy Bypass -File .\package.ps1 -OutDir D:\apps\kiroku
 
 param(
     [string]$Msys2Root = "",
@@ -20,7 +20,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $OutDir) { $OutDir = Join-Path $RepoDir "dist\ytmerge" }
+if (-not $OutDir) { $OutDir = Join-Path $RepoDir "dist\kiroku" }
 
 # --- 1. Locate MSYS2 (same probe as install.ps1) ----------------------------
 
@@ -54,11 +54,11 @@ function Invoke-Ucrt64([string]$cmd) {
 
 # --- 2. Build ---------------------------------------------------------------
 
-Write-Host "Building ytmerge..."
+Write-Host "Building kiroku..."
 Invoke-Ucrt64 "make"
-$exe = Join-Path $RepoDir "ytmerge.exe"
+$exe = Join-Path $RepoDir "kiroku.exe"
 if (-not (Test-Path $exe)) {
-    Write-Host "Error: build did not produce ytmerge.exe." -ForegroundColor Red
+    Write-Host "Error: build did not produce kiroku.exe." -ForegroundColor Red
     exit 1
 }
 
@@ -66,13 +66,13 @@ if (-not (Test-Path $exe)) {
 
 $appDir = Join-Path $OutDir "app"
 New-Item -ItemType Directory -Force $appDir | Out-Null
-Copy-Item $exe (Join-Path $appDir "ytmerge.exe") -Force
+Copy-Item $exe (Join-Path $appDir "kiroku.exe") -Force
 
 Write-Host "Copying required MSYS2 runtime DLLs..."
 $env:MSYSTEM = "UCRT64"; $env:CHERE_INVOKING = "1"
 Push-Location $RepoDir
 try {
-    $lddCmd = 'ldd ytmerge.exe | awk ''/=> \/ucrt64\//{print $3}'' | while read -r f; do cygpath -w "$f"; done'
+    $lddCmd = 'ldd kiroku.exe | awk ''/=> \/ucrt64\//{print $3}'' | while read -r f; do cygpath -w "$f"; done'
     $dllPaths = & $bash -lc $lddCmd
     if ($LASTEXITCODE -ne 0) { throw "ldd failed (exit $LASTEXITCODE)" }
 } finally {
@@ -88,7 +88,7 @@ foreach ($dll in @($dllPaths)) {
         $copied++
     }
 }
-Write-Host "app\: ytmerge.exe + $copied DLLs"
+Write-Host "app\: kiroku.exe + $copied DLLs"
 
 # --- 4. User-facing files ---------------------------------------------------
 
@@ -109,7 +109,7 @@ if (-not (Test-Path $links)) {
 Set-Content -Encoding ascii (Join-Path $OutDir "RUN.bat") @"
 @echo off
 cd /D "%~dp0"
-app\ytmerge.exe links.txt
+app\kiroku.exe links.txt
 echo.
 echo Finished (you can now close this window)
 pause >nul
@@ -120,7 +120,7 @@ function Write-Preset([string]$name, [string]$flags, [string]$blurb) {
 @echo off
 rem $blurb
 cd /D "%~dp0.."
-app\ytmerge.exe $flags links.txt
+app\kiroku.exe $flags links.txt
 echo.
 echo Finished (you can now close this window)
 pause >nul
@@ -134,14 +134,14 @@ Set-Content -Encoding ascii (Join-Path $moreDir "update.bat") @"
 @echo off
 rem Force a yt-dlp self-update check right now (normally automatic, daily).
 cd /D "%~dp0.."
-app\ytmerge.exe --update
+app\kiroku.exe --update
 echo.
 echo Finished (you can now close this window)
 pause >nul
 "@
 
 Set-Content -Encoding utf8 (Join-Path $OutDir "README.txt") @"
-ytmerge -- YouTube videos + AI-ready transcripts, from a list of links
+kiroku -- YouTube videos + AI-ready transcripts, from a list of links
 ======================================================================
 
 HOW TO USE
@@ -162,13 +162,13 @@ WHAT'S IN THIS FOLDER
 TIPS
   - Re-running is cheap: already-downloaded videos are skipped and transcripts
     come from a 7-day cache.
-  - You can also run app\ytmerge.exe from a terminal with just URLs copied to
+  - You can also run app\kiroku.exe from a terminal with just URLs copied to
     your clipboard -- no links.txt needed. Run it with -h for all options.
   - If a big batch starts failing with "ip blocked (429)", YouTube has
     rate-limited your IP for transcripts: wait a bit, switch networks, or see
     the proxy options in -h.
 
-Source, updates, and full docs: https://github.com/mal0ware/ytmerge
+Source, updates, and full docs: https://github.com/mal0ware/Kiroku
 "@
 
 Write-Host ""

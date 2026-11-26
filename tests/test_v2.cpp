@@ -277,7 +277,7 @@ TEST_CASE("deps::ytdlp_download_url points at the latest-release asset") {
 
 TEST_CASE("deps::find_on_path finds an executable in an injected PATH") {
     namespace fs = std::filesystem;
-    auto dir = fs::temp_directory_path() / "ytmerge_deps_test";
+    auto dir = fs::temp_directory_path() / "kiroku_deps_test";
     fs::create_directories(dir);
 #if defined(_WIN32)
     auto exe = dir / "fakeexe.exe";
@@ -299,7 +299,7 @@ TEST_CASE("deps::find_on_path finds an executable in an injected PATH") {
 
 TEST_CASE("deps::update_due: missing stamp, fresh stamp, old stamp") {
     namespace fs = std::filesystem;
-    auto stamp = fs::temp_directory_path() / "ytmerge_stamp_test";
+    auto stamp = fs::temp_directory_path() / "kiroku_stamp_test";
     fs::remove(stamp);
     CHECK(deps::update_due(stamp) == true);           // missing
     { std::ofstream f(stamp); f << "x"; }
@@ -315,7 +315,7 @@ static bool fe_no(const std::string&)  { return false; }
 
 static cli::Args parse_vec(std::vector<std::string> v, cli::FileExistsFn fe) {
     std::vector<char*> argv;
-    argv.push_back(const_cast<char*>("ytmerge"));
+    argv.push_back(const_cast<char*>("kiroku"));
     for (auto& s : v) argv.push_back(const_cast<char*>(s.c_str()));
     return cli::parse_args(static_cast<int>(argv.size()), argv.data(), fe);
 }

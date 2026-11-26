@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Refresh ~/.cache/ytmerge/proxies.txt with a fresh batch of free public HTTP
+# Refresh ~/.cache/kiroku/proxies.txt with a fresh batch of free public HTTP
 # proxies from TheSpeedX/PROXY-List. The list goes stale fast (entries die in
-# hours); rerun this when ytmerge starts reporting mostly-dead proxies.
+# hours); rerun this when kiroku starts reporting mostly-dead proxies.
 #
 # Usage:  ./refresh-proxies.sh [COUNT]
 # COUNT defaults to 100.
 #
 # Free public proxies are noisy by nature. Most will be dead, slow, or blocked
-# by Google. ytmerge's rotation + cooldown is designed for exactly that. Expect
+# by Google. kiroku's rotation + cooldown is designed for exactly that. Expect
 # only a fraction of any given list to actually reach YouTube successfully.
 
 set -e
 
 COUNT="${1:-100}"
-DEST="$HOME/.cache/ytmerge/proxies.txt"
+DEST="$HOME/.cache/kiroku/proxies.txt"
 SOURCE_URL="https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt"
 
 mkdir -p "$(dirname "$DEST")"
@@ -36,4 +36,4 @@ fi
 
 LINES=$(grep -cv '^#' "$DEST")
 echo "wrote $LINES proxies to $DEST"
-echo "use with: ytmerge --proxy-list \"$DEST\""
+echo "use with: kiroku --proxy-list \"$DEST\""

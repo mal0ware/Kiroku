@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""ytmerge web — a local browser UI for ytmerge.
+"""kiroku web — a local browser UI for kiroku.
 
 Standard library only: no pip install, no compiler. Serves web/index.html on
 http://localhost:8765 and drives yt-dlp exactly like the C++ CLI does (same
-commands, same transcript document format, same ~/.cache/ytmerge cache), so
+commands, same transcript document format, same ~/.cache/kiroku cache), so
 the two front-ends share cached transcripts and the yt-dlp binary.
 
-Run it through the ./ytmerge-web launcher, or directly:  python3 web/server.py
+Run it through the ./kiroku-web launcher, or directly:  python3 web/server.py
 """
 
 from __future__ import annotations
@@ -179,7 +179,7 @@ def classify_stderr(e: str) -> str:
 
 def cache_dir() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
-    return (Path(xdg) if xdg else Path.home() / ".cache") / "ytmerge"
+    return (Path(xdg) if xdg else Path.home() / ".cache") / "kiroku"
 
 
 def cache_read_doc(vid: str) -> str | None:
@@ -213,7 +213,7 @@ def ytdlp_asset() -> str:
 
 
 def ensure_ytdlp(log=print) -> str:
-    """Prefer yt-dlp on PATH (e.g. brew), else the shared ~/.cache/ytmerge/bin
+    """Prefer yt-dlp on PATH (e.g. brew), else the shared ~/.cache/kiroku/bin
     copy, downloading the standalone build with curl on first run."""
     on_path = shutil.which("yt-dlp")
     if on_path:
@@ -239,7 +239,7 @@ def ensure_ytdlp(log=print) -> str:
 
 # ─── Keeping yt-dlp current ─────────────────────────────────────────────────
 # YouTube changes often, and an old yt-dlp starts getting HTTP 403s. The copy
-# in use is upgraded daily when ytmerge knows how (its own download, or a
+# in use is upgraded daily when kiroku knows how (its own download, or a
 # `uv tool install`). Otherwise the page says how old it is and how to update.
 
 YTDLP_OLD_DAYS = 60
@@ -277,7 +277,7 @@ def install_method(path: str, own_bin: Path, uv_bin: str | None, uv_has_ytdlp: b
 
 
 def update_command(method: str, path: str) -> list[str] | None:
-    """The upgrade ytmerge runs by itself, or None when it's left to the user
+    """The upgrade kiroku runs by itself, or None when it's left to the user
     (brew upgrades are the user's call; unknown installs can't be guessed)."""
     if method == "own":
         return [path, "-U"]
@@ -320,7 +320,7 @@ class Ytdlp:
             self.version = None
 
     def maybe_update(self, stamp: Path, now: float, busy: bool = False) -> bool:
-        """Upgrade if ytmerge may, nothing is using yt-dlp, and the last good
+        """Upgrade if kiroku may, nothing is using yt-dlp, and the last good
         upgrade was over a day ago. A failure leaves the stamp alone, so the
         next check tries again. Returns whether an upgrade was attempted."""
         cmd = update_command(self.method, self.path)
@@ -364,7 +364,7 @@ def keep_ytdlp_current(tool: Ytdlp, busy) -> None:
     tool.read_version()
     auto = update_command(tool.method, tool.path) is not None
     print(f"yt-dlp {tool.version} ({tool.method} install"
-          f"{', updated daily' if auto else ', not updated by ytmerge'})")
+          f"{', updated daily' if auto else ', not updated by kiroku'})")
     stamp = cache_dir() / "bin" / ".last-update-check"
     while True:
         if busy():
@@ -562,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
     app: App
     tool: Ytdlp
     port: int
-    server_version = "ytmerge-web"
+    server_version = "kiroku-web"
 
     def log_message(self, fmt, *args):  # quiet: the terminal stays readable
         pass
@@ -668,8 +668,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="ytmerge local web UI")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("YTMERGE_PORT", DEFAULT_PORT)))
+    ap = argparse.ArgumentParser(description="kiroku local web UI")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("KIROKU_PORT", DEFAULT_PORT)))
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")
     args = ap.parse_args()
 
@@ -678,7 +678,7 @@ def main() -> int:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     except OSError:
         # Most likely already running (e.g. the LaunchAgent) — just open it.
-        print(f"port {args.port} busy — ytmerge web is probably already running at {url}")
+        print(f"port {args.port} busy — kiroku web is probably already running at {url}")
         if not args.no_open:
             webbrowser.open(url)
         return 0
@@ -695,7 +695,7 @@ def main() -> int:
     threading.Thread(target=keep_ytdlp_current, args=(Handler.tool, Handler.app.busy),
                      daemon=True).start()
     server.daemon_threads = True
-    print(f"ytmerge web → {url}   (yt-dlp: {ytdlp}; ffmpeg: "
+    print(f"kiroku web → {url}   (yt-dlp: {ytdlp}; ffmpeg: "
           f"{'yes' if Handler.app.has_ffmpeg else 'MISSING — video downloads need it: brew install ffmpeg'})")
     print("Ctrl+C to stop.")
     if not args.no_open:
