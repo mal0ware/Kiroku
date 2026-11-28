@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(kiroku
-    VERSION 0.1.0
-    DESCRIPTION "Merge YouTube transcripts onto the clipboard"
+    VERSION 2.0.0
+    DESCRIPTION "YouTube links in, transcripts and videos out"
     LANGUAGES CXX)
 
 # ─── Global options ───────────────────────────────────────────────────────────
@@ -58,14 +58,14 @@ endif()
 
 # ─── Tests target ──────────────────────────────────────────────────────────────
 #
-# The tests cover only the pure logic in src/core.hpp, so they need neither
+# The tests cover only the pure logic in the src/ headers, so they need neither
 # libcurl nor threads — they build and run on any toolchain with the vendored
-# headers. doctest is vendored at tests/doctest.h.
+# headers. doctest is vendored at tests/doctest.h. Same sources as the Makefile.
 
 if(KIROKU_BUILD_TESTS)
     enable_testing()
 
-    add_executable(kiroku_tests tests/test_core.cpp)
+    add_executable(kiroku_tests tests/test_core.cpp tests/test_v2.cpp)
     target_link_libraries(kiroku_tests PRIVATE nlohmann_json_vendored)
     # Vendored doctest lives in tests/; mark it SYSTEM so its macro-heavy header
     # doesn't drown the build log in warnings under -Wall/-Wextra or /W4.

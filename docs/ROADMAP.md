@@ -1,159 +1,61 @@
 # Roadmap
 
-Where Kiroku goes from "a small CLI that works" to "the obvious tool for turning
-a pile of YouTube links into LLM-ready text." The current release is a single
-binary that fetches and merges transcripts in parallel, with a proxy pool and a
-disk cache. The pure logic now lives in `src/core.hpp` behind a unit-test suite,
-and the build runs on a three-OS CI matrix — the foundation everything below
-builds on.
+What Kiroku does today is in the [README](../README.md). This page lists what isn't built yet, roughly in the order it would get done, and the ideas that were tested and dropped.
 
-Items are grouped by priority. Estimates are rough engineering effort for one
-developer, not calendar time.
+Sizes are rough effort for one person: S is a few days, M is a week or two, L is longer.
 
----
+## Next
 
-## Now — make it dependable (highest priority)
+### One-line installs (S each)
 
-The single biggest weakness is that every transcript ultimately comes from
-YouTube's `timedtext` endpoint, which is rate-limited per source IP. When that
-trips, a whole batch fails at once. Removing that single point of failure is
-worth more than any new feature.
+Installing the CLI still means downloading a release binary or building from source. The release workflow already builds all three platforms on every tag, so the packages can point at those files.
 
-### 1. whisper.cpp local-transcription fallback — **L (2-3 weeks)**
+- Homebrew tap: `brew install mal0ware/tap/kiroku`
+- winget manifest for Windows
+- AUR package for Arch
 
-Already designed in [`IDEAS.md`](../IDEAS.md). When the captions API returns a
-429 (or a video has no captions at all), fall back to a fully local path that is
-not on the rate limiter:
+### A Windows launcher for the web UI (S)
 
-1. `yt-dlp` downloads audio-only from the media CDN (a separate endpoint every
-   ordinary viewer hits — not the `timedtext` limiter).
-2. `whisper.cpp` transcribes locally.
-3. The existing disk cache makes repeats free.
+`kiroku-web` is a bash script, so Windows users start the server with `python web\server.py` and have no way to run it at login. A `kiroku-web.ps1` with the same `install` and `uninstall` commands (a Scheduled Task in place of the macOS LaunchAgent) would close that gap.
 
-Properties: no rate limits, genuinely parallel (audio download + N transcribe
-workers → real wall-clock speedup), often higher quality than YouTube's
-auto-captions, free and account-free.
+### Playlist and channel links (M)
 
-Scope decisions to make first:
-- **Model default.** `base.en` (~150 MB, ~15-25x realtime) for the common
-  short/medium-video case; expose `--whisper-model` for users who want
-  `small.en`/`medium.en`. `large-v3` runs near 1:1 realtime, so document it as
-  opt-in only — a 5-hour video would take 2.5-5 hours, which defeats the point
-  for long-form content. This is exactly the caveat recorded in `IDEAS.md`.
-- **Trigger policy.** `--fallback whisper` (explicit), `--fallback auto` (only
-  after a 429 or a no-captions result), or `never` (default — preserves today's
-  behavior). Auto keeps the fast captions path primary and only pays the local
-  cost when the network path fails.
-- **Dependency handling.** `ffmpeg`, `whisper-cpp`, and `yt-dlp` are external.
-  Detect them at runtime; if missing, print one actionable install line rather
-  than failing opaquely. `install.sh` gains an optional `--with-whisper` flag.
+Kiroku only picks out single-video links, and it calls yt-dlp with `--no-playlist`. Pasting a playlist link should expand to its videos first, in both the CLI and the web UI. Watch Later is a private list, so it would need the browser's cookies and comes after public playlists.
 
-Testability: the orchestration (when to fall back, how to fan out audio vs.
-transcribe work, cache interplay) is pure logic and belongs in `core.hpp`
-behind unit tests. The subprocess calls stay in `kiroku.cpp` behind the same
-seam the clipboard/network code already uses.
+### JSON output from the CLI (S)
 
-### 2. Structured machine-readable output — **S (3-5 days)**
+`--format json` would print one record per video (id, title, URL, transcript, error) so scripts can use the results without parsing the text format. A matching option to print the merged transcripts to stdout, for use in pipes, belongs with it.
 
-`--format json` / `--format jsonl` emits one record per video
-(`{id, title, url, transcript, source, error}`) instead of the human-readable
-blob. This is the unlock for every downstream integration below — piping into
-`jq`, a script, or an LLM harness — and it's cheap because the data model
-already exists internally. Keep the current pretty format as the default.
+## Later
 
-### 3. Per-request backoff hint surfacing — **XS (1-2 days)**
+### Local transcription with Whisper (L)
 
-Today a 429 with no proxy pool stops after one attempt (correct). Add a
-`Retry-After`-style note to the failure summary when present, and a
-`--wait-on-block SECONDS` opt-in for users who'd rather sleep than switch
-networks. Small, but it removes a common "why did everything fail" confusion.
+Captions come from a YouTube endpoint that is rate-limited per IP, and some videos have no captions at all. A fallback would download the audio, which is served from a different endpoint, and transcribe it on the user's machine with `whisper.cpp`.
 
----
+The catch is speed against accuracy. Estimates on Apple Silicon:
 
-## Next — distribution (so people can actually install it)
+| Model | Size | Speed | A 5-hour video takes |
+| --- | --- | --- | --- |
+| `base.en` | 150 MB | 15 to 25x realtime | 12 to 20 minutes |
+| `small.en` | 500 MB | 8 to 12x realtime | 25 to 40 minutes |
+| `large-v3` | 3 GB | 1 to 2x realtime | 2.5 to 5 hours |
 
-Right now installation is "clone and run `install.sh`" (or a five-minute MSYS2
-dance on Windows). One-line installs on every platform dramatically lower the
-barrier.
+The small models are fast but not accurate enough for long videos, and the accurate model is too slow for them. So this only makes sense as an opt-in fallback for short and medium videos, off by default, used when captions are missing or the IP is blocked.
 
-### 4. Homebrew tap — **S (2-4 days)**
+### Working with LLMs (M, after JSON output)
 
-`brew install mal0ware/tap/kiroku` for macOS and Linuxbrew. A
-`homebrew-tap` repo with a formula that builds from a release tarball via CMake,
-declares `curl` + `nlohmann-json` (or uses the vendored copy), and runs
-`ctest` in the formula's `test do` block. Cut a tagged release first so the
-formula has a stable URL + sha256 to point at.
+- Split a large batch at a token limit, on video boundaries, so it fits a model's context window.
+- Wrap the output in a prompt read from a file.
+- Run as an MCP server so an agent can ask for transcripts directly.
 
-### 5. winget package — **S (2-4 days)**
+### Build and test upkeep
 
-`winget install kiroku`. Needs a tagged release with a built `kiroku.exe`
-(the CI matrix already produces the Windows binary), a manifest submitted to
-`microsoft/winget-pkgs`, and a documented build provenance. Pairs well with a
-proper `install.ps1` so the from-source path on Windows stops being manual.
+- Run the web UI tests on macOS and Windows in CI. They run on Linux only today.
+- Add `clang-format` and `clang-tidy` checks.
+- Add an ASan/UBSan job for the C++ tests.
 
-### 6. AUR package — **XS-S (1-3 days)**
+## Tried and dropped
 
-`yay -S kiroku` for Arch users. A `PKGBUILD` that builds via CMake and depends
-on `curl`. Cheapest of the three packaging tracks because the AUR is just a git
-repo with a build script; mostly a matter of getting `depends`/`makedepends`
-right and adding a `check()` that runs the tests.
+**Browser cookies to get past rate limits.** Tested with a signed-in YouTube session. yt-dlp accepted the cookies, and the captions request still came back HTTP 429. The limit is on the IP address whether or not you are signed in.
 
-### 7. `install.ps1` for Windows — **S (2-3 days)**
-
-The README admits there's no Windows installer yet. A PowerShell script that
-installs a toolchain + libcurl (vcpkg or MSYS2), builds, and drops the binary on
-`%PATH%` closes the most awkward gap in the current onboarding story.
-
----
-
-## Later — workflow features
-
-These multiply the tool's value once the dependability and distribution work is
-done.
-
-### 8. Watch-later / playlist batch mode — **M (1-2 weeks)**
-
-Accept a playlist or channel URL and expand it to its member video IDs before
-fetching (`kiroku "https://youtube.com/playlist?list=..."`). The natural input
-for the research-synthesis use case the tool exists to serve: "summarize
-everything in this playlist." Watch-Later specifically requires authentication
-(it's a private list), so scope that as a follow-on that reuses the
-cookies-from-browser plumbing — noting `IDEAS.md`'s finding that cookies do
-*not* lift the rate limit, but they *do* unlock private list membership, which
-is a different problem.
-
-### 9. LLM-workflow integrations — **M (1-2 weeks, depends on #2)**
-
-With structured output in place:
-- **`--summarize` passthrough.** Pipe the merged blob straight to a configured
-  LLM and put the summary on the clipboard instead of (or alongside) the raw
-  transcripts — collapsing the tool's whole reason-for-being into one command.
-  Provider-agnostic: read an endpoint + key from env/config, ship no key.
-- **Prompt templating.** `--prompt-prefix FILE` / `--prompt-suffix FILE` so the
-  clipboard output is drop-in ready for a specific downstream workflow.
-- **Token-aware chunking.** Split the merged output at model context limits with
-  clean per-video boundaries, so a 30-video batch doesn't silently overflow.
-- **MCP server mode.** Expose Kiroku as a Model Context Protocol tool so an
-  agent can request transcripts directly. The pure `core.hpp` seam makes this a
-  thin adapter rather than a rewrite.
-
-### 10. Output sinks beyond the clipboard — **S (3-5 days)**
-
-`--out FILE`, `--out -` (stdout), and per-video file splitting
-(`--split-dir DIR`). The clipboard is the right default for the Shortcuts.app
-flow, but file/stdout sinks make Kiroku composable in larger pipelines.
-
----
-
-## Ongoing — engineering health
-
-- **Grow the test suite as features land.** Every new pure function goes through
-  `core.hpp` with fixtures, network-free, the way the existing scanner/parser
-  functions do.
-- **Lint + format gate in CI.** Add `clang-format` and `clang-tidy` checks to
-  the matrix so style stays consistent without manual policing.
-- **Sanitizer build.** An ASan/UBSan job over the test target catches
-  memory/UB regressions early — cheap to add to the existing CI.
-- **Release automation.** A tag-triggered workflow that builds all three OS
-  binaries, runs the tests, and attaches artifacts — the prerequisite the
-  Homebrew/winget/AUR tracks all depend on.
+**Waiting and retrying after a 429.** YouTube sends no `Retry-After` header and blocks last from minutes to hours, so a retry on the same IP mostly just fails again. With a proxy list, Kiroku switches proxy. Without one, it stops after the first 429 and tells you.
