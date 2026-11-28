@@ -7,6 +7,7 @@
 **Paste YouTube links. Get the transcripts, the videos, or both.**
 
 [![CI](https://github.com/mal0ware/Kiroku/actions/workflows/ci.yml/badge.svg)](https://github.com/mal0ware/Kiroku/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mal0ware/Kiroku)](https://github.com/mal0ware/Kiroku/releases/latest)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-555)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -36,6 +37,8 @@ cd Kiroku
 
 You need `python3`. For video downloads you also need ffmpeg (`brew install ffmpeg deno` on a Mac). Transcripts and audio work without it.
 
+On Windows, start it with `python web\server.py` instead; `kiroku-web` is a bash script.
+
 On the page you can:
 
 - paste links into the box, and fetching starts right away
@@ -49,6 +52,8 @@ To keep it running in the background on a Mac, run `./kiroku-web install` (it st
 ## Command line
 
 ### Install
+
+Ready-made binaries for Linux, macOS (Apple Silicon) and Windows are on the [releases page](https://github.com/mal0ware/Kiroku/releases/latest). Download one, unpack it, and put `kiroku` somewhere on your PATH. Or build it yourself:
 
 **macOS / Linux**
 
@@ -135,6 +140,7 @@ The web UI is a small Python server (standard library only) plus one HTML page. 
 | Command | What it does |
 | --- | --- |
 | `./kiroku-web` | start the server and open the page; running it again while it's up just opens the tab |
+| `./kiroku-web --no-open` | start the server without opening a browser tab |
 | `./kiroku-web install` | macOS: register a LaunchAgent so it starts at login and restarts if it dies |
 | `./kiroku-web uninstall` | macOS: remove the LaunchAgent |
 | `KIROKU_PORT=9000 ./kiroku-web` | use a different port (default 8765) |
@@ -304,8 +310,8 @@ The clear delimiters help an LLM keep track of which video a point came from whe
 YouTube rate-limits its captions endpoint per IP. From a home connection you can usually fetch dozens of transcripts without trouble, but many runs in a short window will get you an HTTP 429. Kiroku says so plainly:
 
 ```
-[1/1] InH25PzMqpk  FAIL: ip blocked (429)
-all 1 failed — 1 ip blocked (429)
+  [1/1] InH25PzMqpk  FAIL: ip blocked (429)
+all 1 failed  [1 ip blocked (429)]
   hint: YouTube has rate-limited this IP. Either:
     - switch network (phone hotspot, VPN, different wifi)
     - wait a few hours
@@ -363,6 +369,10 @@ No code signing needed; Shortcuts runs the script as you.
 - AutoHotkey v2 with a hotkey that runs `Run "kiroku.exe"`.
 
 </details>
+
+## What's next
+
+Planned work, and the ideas that were tested and dropped, are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
