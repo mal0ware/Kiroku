@@ -14,17 +14,15 @@ ifeq ($(UNAME_S),Darwin)
   BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
   ifneq ($(BREW_PREFIX),)
     NLOHMANN := $(shell brew --prefix nlohmann-json 2>/dev/null)
-    CURLPFX  := $(shell brew --prefix curl 2>/dev/null)
     # `brew --prefix X` returns a path even if X isn't installed; verify the
-    # header/lib actually exist before adding -I/-L (avoids ld warnings).
+    # header actually exists before adding -I.
     ifneq ($(wildcard $(NLOHMANN)/include/nlohmann/json.hpp),)
       CXXFLAGS += -I$(NLOHMANN)/include
     endif
-    ifneq ($(wildcard $(CURLPFX)/include/curl/curl.h),)
-      CXXFLAGS += -I$(CURLPFX)/include
-      LDFLAGS  += -L$(CURLPFX)/lib
-    endif
   endif
+  # Always the libcurl that ships with macOS (/usr/lib/libcurl.4.dylib), never
+  # Homebrew's: a binary linked against /opt/homebrew/opt/curl won't start on
+  # a Mac that doesn't have that formula installed.
   LDFLAGS += -lcurl -lpthread
 endif
 

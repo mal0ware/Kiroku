@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(kiroku
-    VERSION 2.0.0
+    VERSION 2.0.1
     DESCRIPTION "YouTube links in, transcripts and videos out"
     LANGUAGES CXX)
 

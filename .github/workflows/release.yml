@@ -56,6 +56,15 @@ jobs:
       - name: Unit tests
         run: make test
 
+      # The released binary must run on a Mac without Homebrew.
+      - name: Check it links only system libraries
+        run: |
+          otool -L kiroku
+          if otool -L kiroku | grep -Eq '/opt/homebrew|/usr/local'; then
+            echo "kiroku links a Homebrew library" >&2
+            exit 1
+          fi
+
       - name: Package
         run: tar -czf kiroku-macos-arm64.tar.gz kiroku
 
@@ -135,7 +144,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
           elif [ -f "$notes" ]; then
-            gh release create "$tag" dist/* --title "kiroku $tag" --notes-file "$notes"
+            gh release create "$tag" dist/* --title "Kiroku $tag" --notes-file "$notes"
           else
-            gh release create "$tag" dist/* --title "kiroku $tag" --generate-notes
+            gh release create "$tag" dist/* --title "Kiroku $tag" --generate-notes
           fi
