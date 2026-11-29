@@ -120,6 +120,7 @@
     <h1>kiro<span>ku</span></h1>
     <span class="sub">links in → videos &amp; transcripts out</span>
     <span class="pill" id="pill">local · 127.0.0.1</span>
+    <button id="quit" hidden title="Stop Kiroku. Your list is kept for next time.">Quit</button>
   </header>
   <p class="note" id="ytdlpNote" hidden></p>
 
@@ -178,7 +179,7 @@ let ids = store.get("kiroku.ids", []);
 let videos = {};          // id -> server state
 let downloads = {};       // "id:kind" -> server state
 const wanted = new Set(); // "id:kind" downloads the user asked for and hasn't received yet
-let pollTimer = null, autoCopyArmed = false, ffmpeg = true;
+let pollTimer = null, autoCopyArmed = false, ffmpeg = true, ffmpegHint = "brew install ffmpeg";
 let ytdlp = null;         // server's view of the yt-dlp in use (version, age, how to update)
 
 $("autocopy").checked = store.get("kiroku.autocopy", true);
@@ -412,6 +413,7 @@ async function poll() {
   try {
     const s = await api(`/api/status?ids=${ids.join(",")}`);
     ffmpeg = s.ffmpeg;
+    ffmpegHint = s.ffmpegHint || ffmpegHint;
     for (const v of s.videos) videos[v.id] = v;
     downloads = s.downloads;
     ytdlp = s.ytdlp; renderNote();
@@ -449,7 +451,13 @@ function renderNote() {
 }
 
 async function checkYtdlp() {
-  try { ytdlp = (await api("/api/status")).ytdlp; renderNote(); } catch { /* server restarting */ }
+  try {
+    const s = await api("/api/status");
+    ytdlp = s.ytdlp;
+    ffmpegHint = s.ffmpegHint || ffmpegHint;
+    $("quit").hidden = !s.app;
+    renderNote();
+  } catch { /* server restarting */ }
 }
 
 function dlButton(id, kind, label) {
@@ -474,7 +482,7 @@ function render() {
   lastSig = sig;
   $("empty").hidden = ids.length > 0;
   $("bar").hidden = ids.length === 0;
-  $("pill").textContent = ffmpeg ? "local · full-quality video" : "no ffmpeg — video needs: brew install ffmpeg";
+  $("pill").textContent = ffmpeg ? "local · full-quality video" : `no ffmpeg — video needs: ${ffmpegHint}`;
   const done = ids.filter((i) => videos[i]?.status === "done").length;
   const errs = ids.filter((i) => videos[i]?.status === "error").length;
   $("summary").textContent = `${done}/${ids.length} ready` + (errs ? ` · ${errs} failed` : "");
@@ -620,6 +628,12 @@ $("copyAll").onclick = () => { const d = allDocs(); copy(d.join("\n"), `${d.leng
 $("saveAll").onclick = () => saveText(`kiroku-${new Date().toISOString().slice(0, 10)}.txt`, allDocs().join("\n"));
 $("dlAllVideo").onclick = () => shownIds().forEach((i) => download(i, "video"));
 $("dlAllAudio").onclick = () => shownIds().forEach((i) => download(i, "audio"));
+$("quit").onclick = async () => {
+  try { await api("/api/quit", {}); } catch { /* already gone */ }
+  clearTimeout(pollTimer);
+  document.querySelector("main").innerHTML =
+    "<header><h1>kiro<span>ku</span></h1></header><p>Kiroku has stopped. Your list is saved. Open the app again to pick up where you left off, and close this tab whenever you like.</p>";
+};
 $("clear").onclick = () => {
   forget(ids); ids = []; layout = []; dividers = {};
   store.set("kiroku.ids", ids); saveLayout(); render();
