@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
 
 jobs:
+  app:
+    uses: ./.github/workflows/app.yml
+
   linux:
     name: Linux (ubuntu-latest)
     runs-on: ubuntu-latest

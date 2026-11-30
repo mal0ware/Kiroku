@@ -1,7 +1,7 @@
 name: Release
 
-# Tag push (v*) → build the three OS binaries, run the unit tests, and attach
-# the packaged binaries to a GitHub Release for that tag. Release notes come
+# Tag push (v*) → build the command-line binary and the desktop app for each
+# OS, run the tests, and attach them all to a GitHub Release for that tag. Release notes come
 # from RELEASE_NOTES_<tag>.md when the repo has one, else GitHub's generated
 # notes.
 
@@ -119,9 +119,13 @@ jobs:
           name: kiroku-windows-x86_64
           path: kiroku-windows-x86_64.zip
 
+  # The desktop app for each OS (see app.yml).
+  app:
+    uses: ./.github/workflows/app.yml
+
   release:
     name: Create GitHub Release
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

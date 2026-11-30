@@ -25,9 +25,32 @@ Kiroku (記録) is Japanese for a record. The project was called ytmerge until N
 
 It runs on your own machine. Everything goes through [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Kiroku downloads and keeps up to date for you.
 
-There are two ways to use it: a web page on your computer (easiest, nothing to build) and a command-line tool.
+There are two ways to use it: an app that opens a page in your browser (easiest, nothing to install first) and a command-line tool.
+
+## Download
+
+| Your computer | Download |
+| --- | --- |
+| Windows 10 or 11 | [Kiroku-App-Windows.zip](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-Windows.zip) |
+| Mac with Apple Silicon (M1 or newer) | [Kiroku-App-macOS-AppleSilicon.zip](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-macOS-AppleSilicon.zip) |
+| Mac with an Intel chip | [Kiroku-App-macOS-Intel.zip](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-macOS-Intel.zip) |
+| Linux (x86_64) | [Kiroku-App-Linux-x86_64.tar.gz](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-Linux-x86_64.tar.gz) |
+
+Unzip it and open Kiroku. A page opens in your browser at `http://localhost:8765`, and you paste links into it. You don't need Python, git or a terminal.
+
+Kiroku isn't code-signed, so your computer will ask once whether you trust it:
+
+- **Windows.** If you see "Windows protected your PC", click **More info**, then **Run anyway**.
+- **macOS.** The first time you open it, macOS says it can't check the app. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Kiroku. If you're comfortable in Terminal, `xattr -dr com.apple.quarantine Kiroku.app` does the same thing.
+- **Linux.** Unpack it and run `./Kiroku` from a terminal.
+
+Kiroku has no window of its own. It keeps running in the background after you close the tab, so `http://localhost:8765` brings the page back. The **Quit** button at the top of the page stops it.
+
+Video downloads need ffmpeg, which you install once: `winget install ffmpeg` on Windows, `brew install ffmpeg` on a Mac, `sudo apt install ffmpeg` on Ubuntu or Debian. Transcripts and audio work without it.
 
 ## Web UI
+
+The app above is the web UI with Python bundled in. If you already have `python3`, you can run the same thing from a clone:
 
 ```bash
 git clone https://github.com/mal0ware/Kiroku.git
@@ -35,19 +58,17 @@ cd Kiroku
 ./kiroku-web          # opens http://localhost:8765
 ```
 
-You need `python3`. For video downloads you also need ffmpeg (`brew install ffmpeg deno` on a Mac). Transcripts and audio work without it.
-
-On Windows, start it with `python web\server.py` instead; `kiroku-web` is a bash script.
+On Windows, run `python web\server.py` instead. The clone is the version to use if you want to change the code, or if you want Kiroku to start at login on a Mac (see below).
 
 On the page you can:
 
 - paste links into the box, and fetching starts right away
-- click **Grab my YouTube tabs** to pull in every YouTube video open in Opera GX, Chrome, Brave, Edge or Vivaldi (on Windows, add the small tabs extension to get the tabs open right now; setup is under *Web UI in depth* below)
+- click **Grab my YouTube tabs** to pull in every YouTube video open in Opera GX, Chrome, Brave, Edge or Vivaldi (this works on every system; on Windows, add the small tabs extension to get the tabs open right now instead of a slightly older list; setup is under *Web UI in depth* below)
 - copy, download or save each transcript, video or audio on its own, or all of them at once
 - keep your list between visits, sorted by the day you added things, with your own named dividers and drag-to-reorder
 - turn on **Markers** to pin videos for later, flag ones you haven't watched, and mark ones you're done with
 
-To keep it running in the background on a Mac, run `./kiroku-web install` (it starts at login; `./kiroku-web uninstall` removes it). The server only listens on `127.0.0.1`, so nothing else on your network can use it.
+To have it start at login on a Mac, run `./kiroku-web install` from a clone (it starts at login; `./kiroku-web uninstall` removes it). The server only listens on `127.0.0.1`, so nothing else on your network can use it.
 
 ## Command line
 
@@ -145,6 +166,8 @@ The web UI is a small Python server (standard library only) plus one HTML page. 
 | `./kiroku-web uninstall` | macOS: remove the LaunchAgent |
 | `KIROKU_PORT=9000 ./kiroku-web` | use a different port (default 8765) |
 
+The downloaded app takes `--no-open` and `--port 9000` too. It's built by `packaging/build_app.py`, which bundles `web/server.py` and `web/index.html` with Python using PyInstaller. To build it yourself: `pip install pyinstaller pillow`, then `python packaging/build_app.py`.
+
 With the LaunchAgent installed, bookmark `http://localhost:8765` or add it to the Dock from Safari (*File → Add to Dock*). The log is at `~/Library/Logs/kiroku-web.log`.
 
 For an on-demand shortcut instead, add `alias kiroku-web="$HOME/path/to/Kiroku/kiroku-web"` to `~/.zshrc`. `Ctrl+C` stops it.
@@ -165,7 +188,7 @@ There are two ways Kiroku finds your open YouTube tabs. The page tries the first
 
 1. Open your browser's extensions page: `opera://extensions` in Opera and Opera GX, `chrome://extensions` in Chrome, `edge://extensions` in Edge, `brave://extensions` in Brave.
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and pick the `extension` folder inside your Kiroku clone.
+3. Click **Load unpacked** and pick the `extension` folder. It's inside the Windows download, next to `Kiroku.exe`, and at the top of a clone.
 4. Reload the Kiroku page if it's open.
 
 The extension can only see the addresses of YouTube tabs, and it only answers the Kiroku page at `http://localhost:8765`. It doesn't send anything anywhere else, and it skips private/incognito windows unless you allow it there. If you run the web UI on another port (`KIROKU_PORT`), change `8765` in `extension/manifest.json` to match and reload the extension.

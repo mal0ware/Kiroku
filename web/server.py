@@ -34,7 +34,14 @@ DEFAULT_PORT = 8765
 CACHE_TTL_DAYS = 7
 MEDIA_TTL_HOURS = 24
 WORKERS = 4
-WEB_DIR = Path(__file__).resolve().parent
+# The packaged app (packaging/build_app.py) is this file frozen by PyInstaller:
+# index.html is unpacked to sys._MEIPASS, and there is no terminal.
+FROZEN = bool(getattr(sys, "frozen", False))
+WEB_DIR = Path(getattr(sys, "_MEIPASS", "") or Path(__file__).resolve().parent)
+WINDOWS = sys.platform.startswith("win")
+# Without this every yt-dlp run flashes a console window when kiroku itself
+# has none (the packaged app, or pythonw).
+QUIET = {"creationflags": 0x08000000} if WINDOWS else {}  # CREATE_NO_WINDOW
 
 FORMAT_MERGED = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
 FORMAT_SINGLE = "best[ext=mp4]/best"
@@ -204,6 +211,48 @@ def cache_write_doc(vid: str, doc: str) -> None:
         pass
 
 
+def ffmpeg_hint() -> str:
+    """The one-line ffmpeg install command for this OS."""
+    if sys.platform == "darwin":
+        return "brew install ffmpeg"
+    if WINDOWS:
+        return "winget install ffmpeg"
+    return "sudo apt install ffmpeg"
+
+
+def alert(message: str) -> None:
+    """Tell the user something went wrong. The packaged app has no terminal,
+    so it gets a dialog box; everything else prints."""
+    print(f"error: {message}", file=sys.stderr)
+    if not FROZEN:
+        return
+    try:
+        if WINDOWS:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, message, "Kiroku", 0x10)
+        elif sys.platform == "darwin":
+            subprocess.run(["osascript", "-e", "on run argv", "-e",
+                            'display alert "Kiroku" message (item 1 of argv)', "-e", "end run",
+                            message], timeout=120)
+    except Exception:  # noqa: BLE001 — a failed dialog must not mask the error
+        pass
+
+
+def download(url: str, dest: Path) -> bool:
+    """Fetch url to dest. curl first: python.org builds on macOS often lack CA
+    certs. urllib covers a machine without curl."""
+    if shutil.which("curl"):
+        r = subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(dest), url], **QUIET)
+        return r.returncode == 0
+    try:
+        import urllib.request
+        with urllib.request.urlopen(url, timeout=120) as resp, dest.open("wb") as f:
+            shutil.copyfileobj(resp, f)
+        return True
+    except OSError:
+        return False
+
+
 def ytdlp_asset() -> str:
     if sys.platform == "darwin":
         return "yt-dlp_macos"
@@ -225,12 +274,10 @@ def ensure_ytdlp(log=print) -> str:
     url = f"https://github.com/yt-dlp/yt-dlp/releases/latest/download/{ytdlp_asset()}"
     log(f"yt-dlp not found — downloading {url}")
     tmp = local.with_suffix(".part")
-    # curl rather than urllib: python.org builds on macOS often lack CA certs.
-    r = subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(tmp), url])
-    if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 1_000_000:
+    if not download(url, tmp) or not tmp.is_file() or tmp.stat().st_size < 1_000_000:
         tmp.unlink(missing_ok=True)
-        raise RuntimeError("could not download yt-dlp (no network?). "
-                           "Install it yourself with: brew install yt-dlp")
+        raise RuntimeError("Could not download yt-dlp, which Kiroku needs to talk to YouTube. "
+                           "Check your internet connection and start Kiroku again.")
     tmp.chmod(0o755)
     tmp.replace(local)
     (local.parent / ".last-update-check").touch()
@@ -292,7 +339,7 @@ def detect_install(path: str) -> str:
     if uv:
         def tool_dir(*extra: str) -> str:
             return subprocess.run([uv, "tool", "dir", *extra], capture_output=True,
-                                  text=True, timeout=30).stdout.strip()
+                                  text=True, timeout=30, **QUIET).stdout.strip()
         try:
             uv_bin = tool_dir("--bin") or None
             tools = tool_dir()
@@ -314,7 +361,7 @@ class Ytdlp:
 
     def read_version(self) -> None:
         try:
-            r = self._run([self.path, "--version"], capture_output=True, text=True, timeout=60)
+            r = self._run([self.path, "--version"], capture_output=True, text=True, timeout=60, **QUIET)
             self.version = r.stdout.strip() or None
         except (OSError, subprocess.SubprocessError):
             self.version = None
@@ -334,7 +381,7 @@ class Ytdlp:
         before = self.version
         self.updating = True
         try:
-            r = self._run(cmd, capture_output=True, text=True, timeout=300)
+            r = self._run(cmd, capture_output=True, text=True, timeout=300, **QUIET)
             out = [ln for ln in (r.stderr + r.stdout).splitlines() if ln.strip()]
             self.error = None if r.returncode == 0 else (out[-1][:200] if out else f"exit code {r.returncode}")
         except (OSError, subprocess.SubprocessError) as e:
@@ -451,7 +498,7 @@ class App:
                    "--ignore-errors",
                    "--paths", str(workdir), "--output", "%(id)s.%(ext)s"]
             try:
-                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180, **QUIET)
             except subprocess.TimeoutExpired:
                 raise RuntimeError("timed out") from None
             info_path = workdir / f"{vid}.info.json"
@@ -510,7 +557,7 @@ class App:
         self._dl_set(key, status="downloading", stage="starting")
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                 text=True, encoding="utf-8", errors="replace")
+                                 text=True, encoding="utf-8", errors="replace", **QUIET)
         except OSError as e:
             self._dl_set(key, status="error", error=str(e))
             return
@@ -543,7 +590,7 @@ class App:
             if kind == "video" and not ffmpeg and "Requested format is not available" in err:
                 # YouTube mostly serves separate video/audio streams now; joining
                 # them needs ffmpeg.
-                msg = "video needs ffmpeg — run: brew install ffmpeg (no restart needed)"
+                msg = f"video needs ffmpeg — run: {ffmpeg_hint()} (no restart needed)"
             self._dl_set(key, status="error", error=msg)
 
     # views ------------------------------------------------------------------
@@ -611,6 +658,8 @@ class Handler(BaseHTTPRequestHandler):
             ids = [i for i in q.get("ids", [""])[0].split(",") if VALID_ID.match(i)]
             snap = self.app.snapshot(ids)
             snap["ffmpeg"] = self.app.has_ffmpeg
+            snap["ffmpegHint"] = ffmpeg_hint()
+            snap["app"] = FROZEN  # the page offers a Quit button to the packaged app
             snap["ytdlp"] = self.tool.info(date.today())
             self._json(snap)
         elif u.path == "/api/file":
@@ -643,6 +692,11 @@ class Handler(BaseHTTPRequestHandler):
             if not VALID_ID.match(vid) or kind not in ("video", "audio"):
                 return self._json({"error": "bad request"}, 400)
             self._json(self.app.queue_download(vid, kind))
+        elif u.path == "/api/quit" and FROZEN:
+            # The packaged app has no window or terminal to close, so the page
+            # gets a Quit button. shutdown() must not run on this thread.
+            self._json({"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
         else:
             self.send_error(404)
 
@@ -673,6 +727,17 @@ def main() -> int:
     ap.add_argument("--no-open", action="store_true", help="don't open the browser")
     args = ap.parse_args()
 
+    # The messages below use "→" and "—". Windows gives a redirected stdout the
+    # cp1252 codec, which can't encode them and would crash the server.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+    if FROZEN and sys.platform == "darwin":
+        # An app opened from Finder gets a bare PATH; add Homebrew so ffmpeg,
+        # deno and a brew-installed yt-dlp are found.
+        os.environ["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "")
+
     url = f"http://localhost:{args.port}"
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
@@ -686,7 +751,7 @@ def main() -> int:
     try:
         ytdlp = ensure_ytdlp()
     except RuntimeError as e:
-        print(f"error: {e}", file=sys.stderr)
+        alert(str(e))
         return 1
 
     Handler.app = App(ytdlp)
@@ -696,7 +761,7 @@ def main() -> int:
                      daemon=True).start()
     server.daemon_threads = True
     print(f"kiroku web → {url}   (yt-dlp: {ytdlp}; ffmpeg: "
-          f"{'yes' if Handler.app.has_ffmpeg else 'MISSING — video downloads need it: brew install ffmpeg'})")
+          f"{'yes' if Handler.app.has_ffmpeg else 'MISSING — video downloads need it: ' + ffmpeg_hint()})")
     print("Ctrl+C to stop.")
     if not args.no_open:
         threading.Timer(0.4, webbrowser.open, args=(url,)).start()

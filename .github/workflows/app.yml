@@ -1,0 +1,47 @@
+name: App
+
+# Builds the desktop app (the web UI with Python bundled in) on each OS and
+# checks that it starts. Called by CI on every push, and by Release, which
+# attaches the archives to the GitHub Release.
+
+on:
+  workflow_call:
+
+jobs:
+  app:
+    name: App (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, label: Windows, artifact: app-windows }
+          - { os: macos-latest, label: macOS Apple Silicon, artifact: app-macos-arm64 }
+          - { os: macos-15-intel, label: macOS Intel, artifact: app-macos-intel }
+          # An older Ubuntu, so the binary runs on distributions with an older glibc.
+          - { os: ubuntu-22.04, label: Linux, artifact: app-linux }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        run: python -m pip install pyinstaller pillow
+
+      - name: Web UI unit tests
+        run: python -m unittest discover -s tests -p "test_web.py"
+
+      - name: Build the app
+        run: python packaging/build_app.py
+
+      - name: Start it, load the page, quit it
+        run: python packaging/smoke_test.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/Kiroku-App-*
+          if-no-files-found: error
