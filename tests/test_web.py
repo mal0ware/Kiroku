@@ -301,5 +301,37 @@ class SessionTabs(unittest.TestCase):
                 b.read_tabs(self.live)
 
 
+class TestPage(unittest.TestCase):
+    """web/index.html: the elements the script needs exist, and the page has no emoji."""
+
+    PAGE = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text(encoding="utf-8")
+
+    def test_every_referenced_id_exists(self):
+        import re
+
+        used = set(re.findall(r'\$\("([A-Za-z]+)"\)', self.PAGE))
+        defined = set(re.findall(r'id="([A-Za-z]+)"', self.PAGE))
+        self.assertTrue(used, "no element lookups found")
+        self.assertEqual(sorted(used - defined), [])
+
+    def test_packaged_app_markers(self):
+        # packaging/smoke_test.py looks for these two.
+        self.assertIn('id="quit"', self.PAGE)
+        self.assertIn("kiro", self.PAGE)
+
+    def test_no_emoji_or_pictograph_glyphs(self):
+        import re
+
+        pictographs = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\u2190-\u21FF\u2800-\u28FF\uFE0F]")
+        found = sorted({m.group(0) for m in pictographs.finditer(self.PAGE)})
+        self.assertEqual(found, [], f"emoji or symbol glyphs in the page: {found}")
+
+    def test_keeps_the_existing_features(self):
+        for needle in ("kiroku.ids", "kiroku.marks", "kiroku.layout", "kiroku.dividers", "kiroku:tabs-request",
+                       "/api/videos", "/api/status", "/api/download", "/api/file", "/api/tabs", "/api/quit",
+                       'params.get("q")', 'params.has("tabs")', "draggable", "ytdlpNote"):
+            self.assertIn(needle, self.PAGE, needle)
+
+
 if __name__ == "__main__":
     unittest.main()

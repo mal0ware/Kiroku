@@ -4,153 +4,237 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiroku</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e5484d'/><path d='M12 9.5v13l11-6.5z' fill='white'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b1118'/><path d='M8 7h4v18H8zM14 16l9-9h5l-9 9 9 9h-5z' fill='%2338d6c4'/></svg>">
 <style>
+  /* Kiroku "Console" theme: dark first, hextech teal with a warm gold for marks. */
   :root {
-    --bg: #f6f6f4; --panel: #ffffff; --ink: #1b1b1a; --muted: #6b6a66; --line: #e3e2de;
-    --accent: #e5484d; --accent-ink: #fff; --ok: #2f8f5b; --warn: #b7791f; --err: #c43c3c;
-    --chip: #efeeea; --focus: #e5484d55;
+    --bg: #0a0e13; --panel: #0f151c; --panel-2: #131b24; --ink: #e6edf3; --muted: #8b98a5; --faint: #5b6773;
+    --line: #1d2833; --line-2: #263443;
+    --accent: #38d6c4; --accent-2: #2bb3a4; --accent-ink: #04201d; --glow: #38d6c433;
+    --gold: #e8b04b; --blue: #6aa8ff; --ok: #4fd18b; --warn: #e8b04b; --err: #ff6b6b;
+    --mono: "Cascadia Mono", "JetBrains Mono", "SF Mono", Consolas, Menlo, monospace;
+    --sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151514; --panel: #1e1e1c; --ink: #ecebe7; --muted: #9b9a95; --line: #2f2f2c;
-            --chip: #2a2a27; --ok: #4fbf84; --warn: #e0a94a; --err: #ef6b6b; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6f8; --panel: #ffffff; --panel-2: #f7f9fb; --ink: #0d1620; --muted: #5a6875; --faint: #8a96a3;
+            --line: #e1e6eb; --line-2: #d2d9e0; --accent: #0f9f90; --accent-2: #0c8578; --accent-ink: #ffffff;
+            --glow: #0f9f9026; --gold: #b07a12; --blue: #2f6fd6; --ok: #1f9d5c; --warn: #b07a12; --err: #d23b3b; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 920px; margin: 0 auto; padding: 28px 16px 80px; }
-  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
-  h1 span { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 13px; }
-  .pill { margin-left: auto; font-size: 12px; color: var(--muted); background: var(--chip);
-          padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
-  .note { margin: -4px 0 14px; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  button, input, textarea { font: inherit; color: inherit; }
+  svg.i { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Top bar */
+  header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 14px;
+           padding: 10px 20px; background: color-mix(in srgb, var(--bg) 86%, transparent);
+           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 9px; font: 600 16px/1 var(--mono); letter-spacing: .02em; }
+  .brand .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line-2);
+                 display: grid; place-items: center; box-shadow: 0 0 18px var(--glow); }
+  .brand b { color: var(--accent); font-weight: 600; }
+  .tag { color: var(--faint); font: 12px var(--mono); }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font: 12px var(--mono); color: var(--muted);
+          border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; white-space: nowrap; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .pill.warn::before { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 18px 20px 60px; }
+  .note { margin: 0 0 14px; padding: 9px 12px; border-radius: 8px; font-size: 13px;
           border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line));
-          background: color-mix(in srgb, var(--warn) 10%, var(--panel)); }
-  .note code { font: 12px ui-monospace, Menlo, monospace; background: var(--chip); padding: 1px 5px;
-               border-radius: 5px; cursor: copy; white-space: nowrap; }
-  textarea { width: 100%; min-height: 96px; resize: vertical; padding: 12px 14px; border-radius: 12px;
-             border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-             font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
-  textarea:focus, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-  button { font: inherit; font-size: 13.5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-           padding: 7px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
-  button:hover:not(:disabled) { border-color: var(--muted); }
-  button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-  button.primary:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--accent); }
-  kbd { font: 11px ui-monospace, Menlo, monospace; opacity: .8; margin-left: 4px; }
-  label.check { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; cursor: pointer; }
+          background: color-mix(in srgb, var(--warn) 9%, var(--panel)); }
+  .note code { font: 12px var(--mono); background: var(--panel-2); padding: 1px 5px; border-radius: 5px; cursor: copy; }
+
+  /* Command area */
+  .command { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+             transition: border-color .15s, box-shadow .15s; }
+  .command:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 4px var(--glow); }
+  textarea { width: 100%; min-height: 52px; max-height: 220px; resize: vertical; border: 0; outline: 0; background: transparent;
+             font: 13px/1.55 var(--mono); padding: 2px 4px; }
+  textarea::placeholder { color: var(--faint); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .command .row { margin-top: 8px; }
   .spacer { flex: 1; }
-  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0 10px; margin-top: 18px;
-         border-bottom: 1px solid var(--line); }
-  .summary { font-size: 13px; color: var(--muted); }
-  ul.list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
-  li.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-            display: grid; grid-template-columns: 136px 1fr; gap: 12px; }
-  .thumb { width: 136px; aspect-ratio: 16/9; border-radius: 8px; background: var(--chip) center/cover no-repeat; display: block; }
-  .meta { min-width: 0; }
-  .title { font-weight: 600; color: var(--ink); text-decoration: none; display: block;
-           overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .title:hover { text-decoration: underline; }
-  .info { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-  .status { font-size: 12.5px; margin-top: 2px; }
-  .status.done { color: var(--ok); } .status.error { color: var(--err); } .status.busy { color: var(--warn); }
-  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .actions button { padding: 5px 10px; font-size: 12.5px; }
-  .prog { position: relative; overflow: hidden; }
-  .prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); opacity: .18; }
-  details { margin-top: 8px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
-  pre { white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; margin: 6px 0 0;
-        background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
-        font: 12px/1.5 ui-monospace, Menlo, monospace; }
-  .empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 14px; }
-  /* Markers (opt-in): pin = later, new = not looked at yet, done = finished */
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-2); background: var(--panel-2);
+         padding: 6px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; font-size: 13px; line-height: 1.2; }
+  .btn:hover:not(:disabled) { border-color: var(--faint); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn:focus-visible, textarea:focus-visible, .search:focus-visible, .dname:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-2); border-color: var(--accent-2); }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn.ghost:hover:not(:disabled) { color: var(--ink); border-color: var(--line-2); }
+  .btn.sm { padding: 4px 8px; font-size: 12px; border-radius: 7px; }
+  kbd { font: 11px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: .65; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; cursor: pointer; user-select: none; }
+  .toggle input { appearance: none; width: 28px; height: 16px; border-radius: 99px; background: var(--line-2); position: relative;
+                  cursor: pointer; transition: background .15s; margin: 0; }
+  .toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+                         background: var(--ink); transition: transform .15s; }
+  .toggle input:checked { background: var(--accent); }
+  .toggle input:checked::after { transform: translateX(12px); background: var(--accent-ink); }
+
+  /* Toolbar */
+  .bar { position: sticky; top: 49px; z-index: 6; background: var(--bg); padding: 14px 0 10px; border-bottom: 1px solid var(--line); }
+  .summary { font: 12.5px var(--mono); color: var(--muted); }
+  .summary b { color: var(--ink); font-weight: 600; }
+  .meter { width: 90px; height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .search { width: 220px; border: 1px solid var(--line-2); background: var(--panel); border-radius: 8px; padding: 6px 10px;
+            font-size: 13px; outline: 0; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .filters[hidden] { display: none; }
-  .filters button { padding: 3px 10px; font-size: 12px; border-radius: 99px; color: var(--muted); }
-  .filters button.on { color: var(--ink); border-color: var(--ink); }
-  .marks { display: inline-flex; gap: 4px; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line); }
-  .marks button { padding: 5px 8px; color: var(--muted); }
-  .marks button.on { color: var(--ink); border-color: var(--mk); background: color-mix(in srgb, var(--mk) 16%, var(--panel)); }
-  li.card.m-pin  { --mk: var(--accent); box-shadow: inset 3px 0 0 var(--mk); }
-  li.card.m-new  { --mk: #3b82f6;       box-shadow: inset 3px 0 0 var(--mk); }
+  .chip { font: 12px var(--mono); padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line-2); background: transparent;
+          color: var(--muted); cursor: pointer; }
+  .chip.on { color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .group { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; }
+
+  /* Two panes */
+  .panes { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; margin-top: 12px; align-items: start; }
+  .detail { position: sticky; top: 118px; max-height: calc(100vh - 136px); overflow: auto; background: var(--panel);
+            border: 1px solid var(--line); border-radius: 12px; }
+  .detail[hidden] { display: none; }
+  .detail .hero { aspect-ratio: 16/9; max-height: 200px; width: 100%; background: var(--panel-2) center/cover no-repeat; border-bottom: 1px solid var(--line); display: block; }
+  .detail .body { padding: 14px; }
+  .detail h2 { font-size: 15px; margin: 0 0 4px; line-height: 1.35; }
+  .detail h2 a { color: var(--ink); text-decoration: none; }
+  .detail h2 a:hover { text-decoration: underline; }
+  .detail .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .detail pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.6 var(--mono); color: var(--muted);
+                background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 46vh; overflow: auto; }
+  .detail .hint { color: var(--faint); font: 12px var(--mono); padding: 18px 14px; }
+
+  /* Rows */
+  ul.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  li.card { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+            padding: 8px 10px 8px 22px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+  li.card:hover { background: var(--panel); border-color: var(--line); }
+  li.card.sel { background: var(--panel); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 0 0 3px var(--glow); }
+  .thumb { width: 112px; aspect-ratio: 16/9; border-radius: 6px; background: var(--panel-2) center/cover no-repeat;
+           display: block; border: 1px solid var(--line); }
+  .meta { min-width: 0; }
+  .title { display: block; font-weight: 600; color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info { color: var(--muted); font: 12px var(--mono); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state { display: inline-flex; align-items: center; gap: 6px; font: 12px var(--mono); margin-top: 3px; }
+  .state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .state.busy { color: var(--warn); } .state.busy::before { animation: pulse 1s infinite; }
+  .state.error { color: var(--err); } .state.nocap { color: var(--faint); }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .quick { display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
+  li.card:hover .quick, li.card.sel .quick, li.card:focus-within .quick { opacity: 1; }
+  @media (hover: none) { .quick { opacity: 1; } }
+  .icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line-2);
+          background: var(--panel-2); cursor: pointer; color: var(--muted); padding: 0; }
+  .icon:hover:not(:disabled) { color: var(--ink); border-color: var(--faint); }
+  .icon:disabled { opacity: .35; cursor: default; }
+  .icon.on { color: var(--mk); border-color: var(--mk); }
+  .prog { position: relative; overflow: hidden; }
+  .prog i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); opacity: .22; }
+  .badge { display: inline-block; font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mk);
+           border: 1px solid color-mix(in srgb, var(--mk) 55%, transparent); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+  li.card.m-pin  { --mk: var(--gold); }
+  li.card.m-new  { --mk: var(--blue); }
   li.card.m-done { --mk: var(--ok); }
-  li.card.m-done .thumb, li.card.m-done .title, li.card.m-done .info { opacity: .5; }
-  .badge { display: inline-block; font-size: 11px; font-weight: 600; color: var(--mk); margin-right: 6px; }
-  /* Dividers + drag. Day lines appear on their own; named dividers are added by the user. */
-  li.card { position: relative; }
-  li.card .meta { padding-right: 18px; }
-  .grip { position: absolute; top: 6px; right: 8px; padding: 2px 5px; cursor: grab; color: var(--muted);
-          opacity: 0; user-select: none; font-size: 15px; line-height: 1; transition: opacity .15s; }
-  li:hover > .grip { opacity: .75; }
-  @media (hover: none) { .grip { opacity: .5; } }
+  li.card.m-pin::after, li.card.m-new::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--mk); }
+  li.card.m-done .thumb, li.card.m-done .title, li.card.m-done .info { opacity: .45; }
+  .grip { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 8px; height: 14px; cursor: grab; opacity: 0;
+          background-image: radial-gradient(var(--faint) 1.2px, transparent 1.3px); background-size: 4px 4px; }
+  li:hover > .grip { opacity: 1; }
+  @media (hover: none) { .grip { opacity: .6; } }
   li.dragging { opacity: .35; }
-  li.drop-before { box-shadow: 0 -3px 0 0 var(--accent) !important; }
-  li.drop-after  { box-shadow: 0 3px 0 0 var(--accent) !important; }
-  li.day { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 4px 2px -2px; }
+  li.drop-before { box-shadow: 0 -2px 0 0 var(--accent) !important; }
+  li.drop-after { box-shadow: 0 2px 0 0 var(--accent) !important; }
+  li.day { display: flex; align-items: center; gap: 10px; color: var(--faint); font: 11.5px var(--mono); letter-spacing: .05em;
+           text-transform: uppercase; margin: 10px 4px 2px; }
   li.day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  li.divider { position: relative; display: flex; align-items: center; gap: 8px; padding: 12px 0 0; }
-  li.divider .grip { position: static; }
-  li.divider .line { flex: 1; height: 2px; border-radius: 2px; background: var(--line); }
-  .dname { font: inherit; font-size: 14.5px; font-weight: 650; color: var(--ink); background: transparent;
-           border: 1px solid transparent; border-radius: 6px; padding: 2px 6px; field-sizing: content; min-width: 10ch; max-width: 70%; }
-  .dname:hover { border-color: var(--line); }
-  .dname:focus { outline: none; border-color: var(--muted); background: var(--panel); }
-  .dcount { color: var(--muted); font-size: 12px; }
-  li.divider button { padding: 2px 8px; font-size: 12px; opacity: 0; }
-  li.divider:hover button, li.divider button:focus-visible { opacity: 1; }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
-           background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-size: 13.5px;
-           transition: .2s; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
+  li.divider { position: relative; display: flex; align-items: center; gap: 8px; padding: 14px 4px 4px 22px; }
+  li.divider .line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); opacity: .6; }
+  .dname { font: 600 13.5px var(--sans); color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 6px;
+           padding: 2px 6px; field-sizing: content; min-width: 10ch; max-width: 70%; }
+  .dname:hover { border-color: var(--line-2); }
+  .dname:focus { outline: none; border-color: var(--accent); background: var(--panel); }
+  .dcount { color: var(--faint); font: 12px var(--mono); }
+  li.divider .icon { opacity: 0; width: 24px; height: 24px; }
+  li.divider:hover .icon, li.divider .icon:focus-visible { opacity: 1; }
+  details.inline { display: none; grid-column: 1 / -1; }
+  details.inline pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.6 var(--mono); max-height: 300px; overflow: auto;
+                       background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 6px 0 0; }
+  summary { cursor: pointer; color: var(--muted); font: 12px var(--mono); }
+  .empty { text-align: center; color: var(--faint); padding: 70px 0; font: 13px var(--mono); }
+  .empty b { display: block; color: var(--muted); font: 600 15px var(--sans); margin-bottom: 6px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--ink);
+           color: var(--bg); padding: 9px 16px; border-radius: 9px; font-size: 13px; transition: .2s; pointer-events: none;
+           width: max-content; max-width: calc(100% - 32px); }
   .toast.show { opacity: 1; transform: translateX(-50%); }
-  @media (max-width: 560px) {
-    li.card { grid-template-columns: 1fr; }
-    .thumb { width: 100%; }
-    .pill { display: none; }
+
+  @media (max-width: 1000px) {
+    .panes { grid-template-columns: 1fr; }
+    .detail { display: none; }
+    details.inline { display: block; }
+    .search { width: 160px; }
+  }
+  @media (max-width: 620px) {
+    li.card { grid-template-columns: 84px minmax(0, 1fr); }
+    .thumb { width: 84px; }
+    .quick { grid-column: 1 / -1; opacity: 1; }
+    .tag, .pill { display: none; }
   }
 </style>
 </head>
 <body>
+<header>
+  <div class="brand"><span class="mark"><svg class="i" viewBox="0 0 24 24" style="stroke:var(--accent)"><path d="M6 4v16M18 4l-8 8 8 8"/></svg></span><span>kiro<b>ku</b></span></div>
+  <span class="tag">links in, transcripts and video out</span>
+  <span class="pill" id="pill">local only</span>
+  <button class="btn sm ghost" id="quit" hidden title="Stop Kiroku. Your list is kept for next time.">Quit</button>
+</header>
 <main>
-  <header>
-    <h1>kiro<span>ku</span></h1>
-    <span class="sub">links in → videos &amp; transcripts out</span>
-    <span class="pill" id="pill">local · 127.0.0.1</span>
-    <button id="quit" hidden title="Stop Kiroku. Your list is kept for next time.">Quit</button>
-  </header>
   <p class="note" id="ytdlpNote" hidden></p>
 
-  <textarea id="input" spellcheck="false"
-    placeholder="Paste anything containing YouTube links — one per line, a whole chat log, whatever. Pasting starts the fetch."></textarea>
-  <div class="row">
-    <button class="primary" id="go">Get transcripts<kbd>⌘↵</kbd></button>
-    <button id="pasteGo" title="Read links from your clipboard and fetch">Paste from clipboard &amp; go</button>
-    <button id="tabsGo" title="Fetch every YouTube video open in your browser's tabs">Grab my YouTube tabs</button>
-    <span class="spacer"></span>
-    <label class="check" title="Mark videos as pinned, new or done — pinned float to the top, done sink to the bottom"><input type="checkbox" id="markers"> Markers</label>
-    <label class="check"><input type="checkbox" id="autocopy"> Auto-copy all when done</label>
-  </div>
+  <section class="command">
+    <textarea id="input" spellcheck="false"
+      placeholder="Paste anything with YouTube links in it: a list, a chat log, a page. Pasting starts the fetch."></textarea>
+    <div class="row">
+      <button class="btn primary" id="go">Fetch <kbd id="goKey">Ctrl Enter</kbd></button>
+      <button class="btn" id="pasteGo" title="Read links from your clipboard and fetch">
+        <svg class="i" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Paste and fetch</button>
+      <button class="btn" id="tabsGo" title="Fetch every YouTube video open in your browser's tabs">
+        <svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M8 5v4"/></svg>Grab my YouTube tabs</button>
+      <span class="spacer"></span>
+      <label class="toggle" title="Mark videos as pinned, new or done. Pinned float to the top, done sink to the bottom."><input type="checkbox" id="markers">Markers</label>
+      <label class="toggle"><input type="checkbox" id="autocopy">Copy all when done</label>
+    </div>
+  </section>
 
   <div class="bar" id="bar" hidden>
-    <div class="row" style="margin-top:0">
+    <div class="row">
       <span class="summary" id="summary"></span>
+      <span class="meter"><i id="meter" style="width:0"></i></span>
+      <input class="search" id="search" type="search" placeholder="Filter by title or channel" spellcheck="false" title="Press / to search">
       <span class="spacer"></span>
-      <button id="copyAll">Copy all transcripts</button>
-      <button id="dlAllVideo">Download all videos</button>
-      <button id="dlAllAudio">All audio</button>
-      <button id="saveAll">Save all as .txt</button>
-      <button id="addDiv" title="Add a named divider to group related videos — drag it (or videos) to where you want">+ Divider</button>
-      <button id="clear" title="Clear the list">Clear</button>
+      <span class="group">
+        <button class="btn sm ghost" id="copyAll">Copy all</button>
+        <button class="btn sm ghost" id="saveAll">Save all .txt</button>
+        <button class="btn sm ghost" id="dlAllVideo">All video</button>
+        <button class="btn sm ghost" id="dlAllAudio">All audio</button>
+      </span>
+      <span class="group">
+        <button class="btn sm ghost" id="addDiv" title="Add a named divider to group videos; drag it where you want">Add divider</button>
+        <button class="btn sm ghost" id="clear" title="Clear the list">Clear</button>
+      </span>
     </div>
     <div class="filters" id="filters" hidden></div>
   </div>
 
-  <ul class="list" id="list"></ul>
-  <div class="empty" id="empty">No videos yet. Paste some links above.</div>
+  <div class="panes">
+    <div>
+      <ul class="list" id="list"></ul>
+      <div class="empty" id="empty"><b>No videos yet</b>Paste links above, or grab your open YouTube tabs.</div>
+    </div>
+    <aside class="detail" id="detail" hidden></aside>
+  </div>
 </main>
 <div class="toast" id="toast"></div>
 
@@ -175,20 +259,40 @@ try {
   }
 } catch {}
 
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$("goKey").textContent = isMac ? "Cmd Enter" : "Ctrl Enter";
+
+// Line icons (SVG, not emoji), drawn with the current text colour.
+const ICON = {
+  copy: '<path d="M9 9h10v12H9z"/><path d="M5 15V3h10"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+  audio: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  txt: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>',
+  retry: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  remove: '<path d="M6 6l12 12M18 6 6 18"/>',
+  pin: '<path d="M12 17v5M8 3h8l-1 6 3 3H6l3-3z"/>',
+  new: '<circle cx="12" cy="12" r="4"/>',
+  done: '<path d="m5 12 5 5 9-10"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+};
+const icon = (n) => `<svg class="i" viewBox="0 0 24 24">${ICON[n]}</svg>`;
+
 let ids = store.get("kiroku.ids", []);
 let videos = {};          // id -> server state
 let downloads = {};       // "id:kind" -> server state
 const wanted = new Set(); // "id:kind" downloads the user asked for and hasn't received yet
 let pollTimer = null, autoCopyArmed = false, ffmpeg = true, ffmpegHint = "brew install ffmpeg";
 let ytdlp = null;         // server's view of the yt-dlp in use (version, age, how to update)
+let selected = store.get("kiroku.selected", null);   // id shown in the detail pane
+let query = "";                                      // text filter (title / channel)
 
 $("autocopy").checked = store.get("kiroku.autocopy", true);
 
 // Markers are opt-in: with them off the list looks and orders exactly as before.
 const MARKS = {
-  pin:  { label: "📌 Pin",  badge: "Pinned", title: "Pin to the top for later" },
-  new:  { label: "● New",   badge: "New",    title: "Not looked at yet" },
-  done: { label: "✓ Done",  badge: "Done",   title: "Finished — sinks to the bottom" },
+  pin:  { label: "Pin",  badge: "Pinned", title: "Pin to the top for later" },
+  new:  { label: "New",  badge: "New",    title: "Not looked at yet" },
+  done: { label: "Done", badge: "Done",   title: "Finished; sinks to the bottom" },
 };
 let marks = store.get("kiroku.marks", {});   // id -> "pin" | "new" | "done"
 let filter = "all";
@@ -224,10 +328,14 @@ function dayLabel(d) {
   return new Date(`${d}T12:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
+const matchesQuery = (id) => {
+  if (!query) return true;
+  const v = videos[id] || {};
+  return `${v.title || ""} ${v.channel || ""} ${id}`.toLowerCase().includes(query);
+};
+
 // What the list shows, top to bottom: videos and named dividers, plus day lines.
 // With markers on, each group sorts pinned first, done last.
-// Day lines ("Just now", "Today", "Yesterday", "Earlier"…) are labels, not real dividers: one only
-// shows while its videos still sit together in date order. Drag things out of order and it disappears.
 function rows() {
   const groups = [{ key: null, vids: [] }];
   for (const k of sequence()) {
@@ -236,19 +344,19 @@ function rows() {
   const rank = { pin: 0, done: 2 };
   const out = [];
   for (const g of groups) {
-    let vids = g.vids;
+    let vids = g.vids.filter(matchesQuery);
     if (markersOn()) vids = vids
       .filter((i) => filter === "all" || (marks[i] || "none") === filter)
       .map((id, n) => ({ id, n, r: rank[marks[id]] ?? 1 }))
       .sort((a, b) => a.r - b.r || a.n - b.n)
       .map((x) => x.id);
     if (g.key) {
-      if (markersOn() && filter !== "all" && !vids.length) continue;
+      if ((query || (markersOn() && filter !== "all")) && !vids.length) continue;
       out.push({ type: "divider", key: g.key, count: vids.length });
     }
     for (const id of vids) out.push({ type: "video", id });
   }
-  return withDayLines(out);
+  return query ? out : withDayLines(out);
 }
 
 // "Just now" marks the latest batch you added, for a while; the next batch takes it over.
@@ -257,18 +365,15 @@ let justNow = store.get("kiroku.justnow", null);  // { ids, at }
 const nowSet = () => new Set(justNow && Date.now() - justNow.at < JUST_NOW_MS ? justNow.ids : []);
 
 function withDayLines(list) {
-  // Sort key per video: "" (unknown, oldest) < "YYYY-MM-DD" < "~now".
   const fresh = nowSet();
   const keyOf = (id) => (fresh.has(id) ? "~now" : added[id] || "");
   const vids = list.flatMap((r, i) => (r.type === "video" ? [{ i, k: keyOf(r.id) }] : []));
-  if (new Set(vids.map((v) => v.k)).size < 2) return list;   // everything from one day: no lines
-  const startAt = new Map();                                   // list index -> label
+  if (new Set(vids.map((v) => v.k)).size < 2) return list;
+  const startAt = new Map();
   for (const k of new Set(vids.map((v) => v.k))) {
     const own = vids.filter((v) => v.k === k);
     const first = own[0].i, lastI = own.at(-1).i;
-    // Its videos must be back to back, with nothing else (not even a divider) in between…
-    const together = list.slice(first, lastI + 1).every((r, n) => r.type === "video" && keyOf(r.id) === k);
-    // …and in date order: older above, newer below.
+    const together = list.slice(first, lastI + 1).every((r) => r.type === "video" && keyOf(r.id) === k);
     const inOrder = vids.every((v) => (v.i < first ? v.k <= k : v.i > lastI ? v.k >= k : true));
     if (together && inOrder) startAt.set(first, k === "~now" ? "Just now" : dayLabel(k));
   }
@@ -289,12 +394,11 @@ async function api(path, body) {
   return r.json();
 }
 
-// note: extra text for the toast (shown longer); empty: message when no links are found.
 async function submit(text, { refresh = false, note = "", empty = "No YouTube links found in that text." } = {}) {
   if (!text.trim()) return;
   let res;
   try { res = await api("/api/videos", { text, refresh }); }
-  catch { return toast("Can't reach the Kiroku server — is it still running?"); }
+  catch { return toast("Can't reach the Kiroku server. Is it still running?"); }
   if (!res.ids.length) return toast(empty + note, note ? 8000 : undefined);
   const fresh = res.ids.filter((i) => !ids.includes(i));
   ids = refresh ? ids : [...ids, ...fresh];
@@ -304,23 +408,22 @@ async function submit(text, { refresh = false, note = "", empty = "No YouTube li
     store.set("kiroku.added", added);
     justNow = { ids: fresh, at: Date.now() };
     store.set("kiroku.justnow", justNow);
+    if (!selected || !ids.includes(selected)) select(fresh[0]);
   }
   store.set("kiroku.ids", ids);
   $("input").value = "";
   autoCopyArmed = true;
-  toast((fresh.length ? `Fetching ${fresh.length} video${fresh.length > 1 ? "s" : ""}…`
-                      : "Already in the list — refreshing view.") + note, note ? 8000 : undefined);
+  toast((fresh.length ? `Fetching ${fresh.length} video${fresh.length > 1 ? "s" : ""}`
+                      : "Already in the list; refreshing.") + note, note ? 8000 : undefined);
   poll();
 }
 
 async function pasteGo() {
   try { await submit(await navigator.clipboard.readText()); }
-  catch { $("input").focus(); toast("Clipboard blocked — press ⌘V in the box instead."); }
+  catch { $("input").focus(); toast(`Clipboard blocked. Paste into the box with ${isMac ? "Cmd" : "Ctrl"}+V instead.`); }
 }
 
 // Ask the Kiroku tabs extension (extension/ in the repo) for the live tab list.
-// It acknowledges at once, so when it isn't installed this costs a short wait.
-// Resolves to the extension's { urls } or { error }, or null if it isn't there.
 function extensionTabs() {
   return new Promise((resolve) => {
     const id = Math.random().toString(36).slice(2);
@@ -337,7 +440,6 @@ function extensionTabs() {
   });
 }
 
-// "3:05 PM" today, "Oct 23 10:12 PM" otherwise.
 function clock(epochSeconds) {
   const d = new Date(epochSeconds * 1000);
   const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -345,9 +447,6 @@ function clock(epochSeconds) {
     : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${t}`;
 }
 
-// The extension gives the live tabs. Without it the server reads the browser's
-// session file, which Windows keeps locked while the browser is open; the server
-// then reads an older snapshot and returns its time as asOf.
 async function tabsGo() {
   const ext = await extensionTabs();
   if (ext && Array.isArray(ext.urls)) {
@@ -359,7 +458,7 @@ async function tabsGo() {
     const r = await fetch("/api/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     res = await r.json();
     if (!r.ok) return toast(`Can't read your tabs: ${res.error || "no browser session found"}.`, 8000);
-  } catch { return toast("Can't reach the Kiroku server — is it still running?"); }
+  } catch { return toast("Can't reach the Kiroku server. Is it still running?"); }
   const note = res.asOf ? ` These are your tabs as of ${clock(res.asOf)}: the browser locks the live list ` +
                           "while it's open. Install the Kiroku tabs extension for live tabs." : "";
   const empty = `No YouTube videos open in ${res.browser}.`;
@@ -372,7 +471,7 @@ const allDocs = (list = shownIds()) => list.map((i) => transcriptOf(videos[i])).
 
 async function copy(text, what) {
   try { await navigator.clipboard.writeText(text); toast(`Copied ${what}`); return true; }
-  catch { toast("Copy blocked by the browser — click the button again."); return false; }
+  catch { toast("Copy blocked by the browser. Click the button again."); return false; }
 }
 
 function saveText(name, text) {
@@ -417,9 +516,8 @@ async function poll() {
     for (const v of s.videos) videos[v.id] = v;
     downloads = s.downloads;
     ytdlp = s.ytdlp; renderNote();
-  } catch { /* server restarting — keep last view, retry */ }
+  } catch { /* server restarting: keep last view, retry */ }
 
-  // A page reload or server restart loses in-memory state: requeue unknowns.
   const unknown = ids.filter((i) => !videos[i] || videos[i].status === "unknown");
   if (unknown.length) api("/api/videos", { text: unknown.map((i) => `v=${i}`).join(" ") }).catch(() => {});
 
@@ -437,13 +535,11 @@ async function poll() {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// An old yt-dlp is the usual reason YouTube refuses downloads (HTTP 403). The
-// server upgrades it daily when it can; this note covers the times it can't.
 function renderNote() {
   const y = ytdlp, n = $("ytdlpNote");
   n.hidden = !y?.old;
   if (n.hidden) return;
-  const fix = y.updating ? "Updating it now…"
+  const fix = y.updating ? "Updating it now."
     : y.fix ? `Update it with <code title="Click to copy">${esc(y.fix)}</code>.`
     : "Update it the same way you installed it.";
   const failed = y.error && !y.updating ? ` The automatic update failed: ${esc(y.error)}` : "";
@@ -460,32 +556,78 @@ async function checkYtdlp() {
   } catch { /* server restarting */ }
 }
 
-function dlButton(id, kind, label) {
+// A download button: icon only in a row (compact), with a label in the detail pane.
+function dlButton(id, kind, label, wide = false) {
   const d = downloads[`${id}:${kind}`];
   if (d && ["queued", "downloading"].includes(d.status)) {
     const pct = Math.round(d.progress || 0);
-    const stage = d.stage === "merging" ? "merging…" : d.status === "queued" ? "queued…" : d.stage === "starting" ? "preparing…" : `${d.stage === "audio" && kind === "video" ? "audio " : ""}${pct}%`;
-    return `<button class="prog" disabled><i style="width:${pct}%"></i>${label} · ${stage}</button>`;
+    const stage = d.stage === "merging" ? "merging" : d.status === "queued" ? "queued" : d.stage === "starting" ? "preparing" : `${d.stage === "audio" && kind === "video" ? "audio " : ""}${pct}%`;
+    return wide ? `<button class="btn sm prog" disabled><i style="width:${pct}%"></i>${icon(kind)}${label} ${stage}</button>`
+                : `<button class="icon prog" disabled title="${label}: ${stage}"><i style="width:${pct}%"></i>${icon(kind)}</button>`;
   }
-  const again = d && d.status === "done" ? " ✓" : "";
-  return `<button data-act="dl" data-kind="${kind}" data-id="${id}"${d?.status === "error" ? ` title="${esc(d.error)}"` : ""}>${label}${again}${d?.status === "error" ? " ⚠ retry" : ""}</button>`;
+  const doneMark = d && d.status === "done" ? " (saved)" : "";
+  const err = d?.status === "error";
+  const title = err ? `${label} failed: ${esc(d.error)}. Click to retry.` : `Download ${label.toLowerCase()}${doneMark}`;
+  return wide ? `<button class="btn sm" data-act="dl" data-kind="${kind}" data-id="${id}" title="${title}">${icon(kind)}${label}${doneMark}${err ? " (retry)" : ""}</button>`
+              : `<button class="icon" data-act="dl" data-kind="${kind}" data-id="${id}" title="${title}"${err ? ' style="color:var(--err)"' : ""}>${icon(kind)}</button>`;
+}
+
+function stateLine(v) {
+  if (v.status === "done") return v.has_transcript ? "" : `<div class="state nocap">no captions; metadata only</div>`;
+  if (v.status === "error") return `<div class="state error">${esc(v.error)}</div>`;
+  return `<div class="state busy">${v.status === "fetching" ? "fetching transcript" : "queued"}</div>`;
+}
+
+function select(id) {
+  selected = id; store.set("kiroku.selected", id);
+  lastSig = ""; render();
+}
+
+function renderDetail() {
+  const pane = $("detail");
+  pane.hidden = ids.length === 0;
+  if (pane.hidden) return;
+  const id = selected && ids.includes(selected) ? selected : null;
+  if (!id) { pane.innerHTML = `<div class="hint">Select a video to see its transcript.<br><br>Keys: Up and Down to move, C to copy, / to search.</div>`; return; }
+  const v = videos[id] || { status: "queued" };
+  const url = `https://www.youtube.com/watch?v=${id}`;
+  const doc = transcriptOf(v);
+  const info = [v.channel, v.duration, v.date].filter(Boolean).map(esc).join("  /  ");
+  const keepScroll = pane.querySelector("pre")?.scrollTop || 0;
+  pane.innerHTML = `
+    <a class="hero" href="${url}" target="_blank" rel="noopener" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"></a>
+    <div class="body">
+      <h2><a href="${url}" target="_blank" rel="noopener">${esc(v.title || id)}</a></h2>
+      <div class="info">${info}</div>
+      ${stateLine(v)}
+      <div class="actions">
+        <button class="btn sm primary" data-act="copy" data-id="${id}" ${doc ? "" : "disabled"}>${icon("copy")}Copy transcript</button>
+        <button class="btn sm" data-act="txt" data-id="${id}" ${doc ? "" : "disabled"}>${icon("txt")}.txt</button>
+        ${dlButton(id, "video", "Video", true)}
+        ${dlButton(id, "audio", "Audio", true)}
+        ${v.status === "error" || v.status === "done" ? `<button class="btn sm ghost" data-act="retry" data-id="${id}" title="Fetch again, ignoring the cache">${icon("retry")}Refetch</button>` : ""}
+      </div>
+      ${doc ? `<pre>${esc(doc)}</pre>` : ""}
+    </div>`;
+  const pre = pane.querySelector("pre"); if (pre) pre.scrollTop = keepScroll;
 }
 
 let lastSig = "", dragKey = null;
 function render() {
-  // Don't rebuild the list mid-drag or while a divider name is being typed.
   if (dragKey || document.activeElement?.classList.contains("dname")) { lastSig = ""; return; }
-  // Skip identical re-renders so polling doesn't reset preview scroll/selection.
   const sig = JSON.stringify([ids, ids.map((i) => videos[i]?.status), downloads, ffmpeg, markersOn(), marks, filter,
-                              layout, dividers, added, [...nowSet()]]);
+                              layout, dividers, added, [...nowSet()], query, selected]);
   if (sig === lastSig) return;
   lastSig = sig;
   $("empty").hidden = ids.length > 0;
   $("bar").hidden = ids.length === 0;
-  $("pill").textContent = ffmpeg ? "local · full-quality video" : `no ffmpeg — video needs: ${ffmpegHint}`;
+  const pill = $("pill");
+  pill.textContent = ffmpeg ? "local only  /  full-quality video" : `no ffmpeg: video needs ${ffmpegHint}`;
+  pill.classList.toggle("warn", !ffmpeg);
   const done = ids.filter((i) => videos[i]?.status === "done").length;
   const errs = ids.filter((i) => videos[i]?.status === "error").length;
-  $("summary").textContent = `${done}/${ids.length} ready` + (errs ? ` · ${errs} failed` : "");
+  $("summary").innerHTML = `<b>${done}</b>/${ids.length} ready` + (errs ? `  /  <span style="color:var(--err)">${errs} failed</span>` : "");
+  $("meter").style.width = `${ids.length ? Math.round(100 * done / ids.length) : 0}%`;
   const shown = shownIds();
   const shownDone = shown.filter((i) => videos[i]?.status === "done").length;
   $("copyAll").disabled = $("saveAll").disabled = shownDone === 0;
@@ -498,71 +640,76 @@ function render() {
       ...Object.entries(MARKS).map(([k, m]) => [k, `${m.label} ${count(k)}`]),
       ["none", `Unmarked ${count("none")}`]];
     $("filters").innerHTML = chips.map(([k, label]) =>
-      `<button data-filter="${k}" class="${filter === k ? "on" : ""}">${label}</button>`).join("");
+      `<button class="chip ${filter === k ? "on" : ""}" data-filter="${k}">${label}</button>`).join("");
   }
 
   const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.dataset.id));
-  $("list").innerHTML = shown.length || !ids.length ? "" : `<li class="empty">Nothing marked like that yet.</li>`;
+  $("list").innerHTML = shown.length || !ids.length ? "" :
+    `<li class="empty">${query ? "Nothing matches that search." : "Nothing marked like that yet."}</li>`;
   $("list").innerHTML += rows().map((r) => {
     if (r.type === "day") return `<li class="day">${esc(r.label)}</li>`;
     if (r.type === "divider") return `<li class="divider" data-key="${r.key}">
-      <span class="grip" title="Drag to move">⠿</span>
+      <span class="grip" title="Drag to move"></span>
       <input class="dname" data-key="${r.key}" value="${esc(dividers[r.key])}" placeholder="Name this group" spellcheck="false">
       <span class="line"></span><span class="dcount">${r.count}</span>
-      <button data-act="undiv" data-key="${r.key}" title="Remove divider (keeps the videos)">✕</button>
+      <button class="icon" data-act="undiv" data-key="${r.key}" title="Remove divider (keeps the videos)">${icon("remove")}</button>
     </li>`;
     const id = r.id;
     const v = videos[id] || { status: "queued" };
     const url = `https://www.youtube.com/watch?v=${id}`;
-    let status = "";
-    if (v.status === "done") status = `<div class="status done">${v.has_transcript ? "Transcript ready" : "No captions on this video (metadata only)"}</div>`;
-    else if (v.status === "error") status = `<div class="status error">⚠ ${esc(v.error)}</div>`;
-    else status = `<div class="status busy">${v.status === "fetching" ? "Fetching transcript…" : "Queued…"}</div>`;
-    const info = [v.channel, v.duration, v.date].filter(Boolean).map(esc).join(" · ");
+    const info = [v.channel, v.duration, v.date].filter(Boolean).map(esc).join("  /  ");
     const doc = transcriptOf(v);
     const mk = markersOn() ? marks[id] : null;
     const badge = mk ? `<span class="badge">${MARKS[mk].badge}</span>` : "";
-    const markBtns = markersOn() ? `<span class="marks">${Object.entries(MARKS).map(([k, m]) =>
-      `<button data-act="mark" data-mark="${k}" data-id="${id}" class="${mk === k ? "on" : ""}" title="${m.title}${mk === k ? " (click to clear)" : ""}">${m.label}</button>`).join("")}</span>` : "";
-    return `<li class="card${mk ? ` m-${mk}` : ""}" data-key="${id}">
-      <span class="grip" title="Drag to move">⠿</span>
+    const markBtns = markersOn() ? Object.entries(MARKS).map(([k, m]) =>
+      `<button class="icon ${mk === k ? "on" : ""}" data-act="mark" data-mark="${k}" data-id="${id}" style="--mk:var(--${k === "pin" ? "gold" : k === "new" ? "blue" : "ok"})" title="${m.title}${mk === k ? " (click to clear)" : ""}">${icon(k)}</button>`).join("") : "";
+    return `<li class="card${mk ? ` m-${mk}` : ""}${id === selected ? " sel" : ""}" data-key="${id}" data-id="${id}">
+      <span class="grip" title="Drag to move"></span>
       <a href="${url}" target="_blank" rel="noopener" class="thumb" style="background-image:url(https://i.ytimg.com/vi/${id}/mqdefault.jpg)"></a>
       <div class="meta">
         <a class="title" href="${url}" target="_blank" rel="noopener">${esc(v.title || id)}</a>
-        ${info || badge ? `<div class="info">${badge}${info}</div>` : ""}
-        ${status}
-        <div class="actions">
-          <button data-act="copy" data-id="${id}" ${doc ? "" : "disabled"}>Copy transcript</button>
-          ${dlButton(id, "video", "Video")}
-          ${dlButton(id, "audio", "Audio")}
-          <button data-act="txt" data-id="${id}" ${doc ? "" : "disabled"}>.txt</button>
-          ${v.status === "error" || v.status === "done" ? `<button data-act="retry" data-id="${id}" title="Fetch again, ignoring the cache">↻</button>` : ""}
-          <button data-act="remove" data-id="${id}" title="Remove from list">✕</button>
-          ${markBtns}
-        </div>
-        ${doc ? `<details data-id="${id}"${open.has(id) ? " open" : ""}><summary>Preview</summary><pre>${esc(doc)}</pre></details>` : ""}
+        <div class="info">${badge}${info || "&nbsp;"}</div>
+        ${stateLine(v)}
       </div>
+      <div class="quick">
+        <button class="icon" data-act="copy" data-id="${id}" ${doc ? "" : "disabled"} title="Copy transcript">${icon("copy")}</button>
+        ${dlButton(id, "video", "Video")}
+        ${dlButton(id, "audio", "Audio")}
+        ${markBtns}
+        <button class="icon" data-act="remove" data-id="${id}" title="Remove from list">${icon("remove")}</button>
+      </div>
+      ${doc ? `<details class="inline" data-id="${id}"${open.has(id) ? " open" : ""}><summary>Transcript</summary><pre>${esc(doc)}</pre></details>` : ""}
     </li>`;
   }).join("");
+  renderDetail();
 }
 
-$("list").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-act]");
-  if (!b) return;
+function handleAct(b) {
   const { act, id, kind } = b.dataset, v = videos[id];
   if (act === "copy") copy(transcriptOf(v), "transcript");
   else if (act === "txt") saveText(`${safeName(v.title)}.txt`, transcriptOf(v));
   else if (act === "dl") download(id, kind);
   else if (act === "retry") submit(`v=${id}`, { refresh: true });
-  else if (act === "remove") { ids = ids.filter((i) => i !== id); store.set("kiroku.ids", ids); forget([id]); render(); }
+  else if (act === "remove") {
+    ids = ids.filter((i) => i !== id); store.set("kiroku.ids", ids); forget([id]);
+    if (selected === id) select(shownIds()[0] || null); else render();
+  }
   else if (act === "undiv") { delete dividers[b.dataset.key]; saveLayout(); render(); }
   else if (act === "mark") {
     if (marks[id] === b.dataset.mark) delete marks[id]; else marks[id] = b.dataset.mark;
     saveMarks(); render();
   }
-});
+}
 
-// Divider names save as you type; Enter/Esc finishes.
+$("list").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (b) return handleAct(b);
+  if (e.target.closest("a, input, details, summary, pre")) return;
+  const li = e.target.closest("li.card");
+  if (li) select(li.dataset.id);
+});
+$("detail").addEventListener("click", (e) => { const b = e.target.closest("button[data-act]"); if (b) handleAct(b); });
+
 $("list").addEventListener("input", (e) => {
   if (e.target.classList.contains("dname")) { dividers[e.target.dataset.key] = e.target.value; saveLayout(); }
 });
@@ -571,7 +718,7 @@ $("list").addEventListener("keydown", (e) => {
 });
 $("list").addEventListener("focusout", (e) => { if (e.target.classList?.contains("dname")) setTimeout(render, 0); });
 
-// Drag by the ⠿ handle (only the handle, so text in previews stays selectable).
+// Drag by the handle (only the handle, so text in transcripts stays selectable).
 $("list").addEventListener("pointerdown", (e) => {
   const li = e.target.closest(".grip")?.closest("li[data-key]");
   if (li) li.draggable = true;
@@ -609,7 +756,7 @@ $("list").addEventListener("drop", (e) => {
     layout = seq; saveLayout();
   }
 });
-$("list").addEventListener("dragend", (e) => {
+$("list").addEventListener("dragend", () => {
   clearDrop();
   dragKey = null;
   document.querySelectorAll("li[draggable=true]").forEach((x) => { x.draggable = false; x.classList.remove("dragging"); });
@@ -619,6 +766,23 @@ $("list").addEventListener("dragend", (e) => {
 $("filters").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-filter]");
   if (b) { filter = filter === b.dataset.filter ? "all" : b.dataset.filter; render(); }
+});
+$("search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+$("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; query = ""; render(); e.target.blur(); } });
+
+// Keyboard: Up/Down (or j/k) move the selection, C copies, / searches. Not while typing.
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest?.("textarea, input");
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const list = shownIds();
+  if (!list.length) return;
+  const at = list.indexOf(selected);
+  if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); select(list[Math.min(at + 1, list.length - 1)]); }
+  else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); select(list[Math.max(at - 1, 0)]); }
+  else if (e.key === "c" && selected) { const d = transcriptOf(videos[selected]); if (d) copy(d, "transcript"); }
+  else if (e.key === "/") { e.preventDefault(); $("search").focus(); }
+  else return;
+  document.querySelector(`li.card[data-id="${CSS.escape(selected || "")}"]`)?.scrollIntoView({ block: "nearest" });
 });
 
 $("go").onclick = () => submit($("input").value);
@@ -632,11 +796,11 @@ $("quit").onclick = async () => {
   try { await api("/api/quit", {}); } catch { /* already gone */ }
   clearTimeout(pollTimer);
   document.querySelector("main").innerHTML =
-    "<header><h1>kiro<span>ku</span></h1></header><p>Kiroku has stopped. Your list is saved. Open the app again to pick up where you left off, and close this tab whenever you like.</p>";
+    "<p class='empty'><b>Kiroku has stopped</b>Your list is saved. Open the app again to pick up where you left off, and close this tab whenever you like.</p>";
 };
 $("clear").onclick = () => {
-  forget(ids); ids = []; layout = []; dividers = {};
-  store.set("kiroku.ids", ids); saveLayout(); render();
+  forget(ids); ids = []; layout = []; dividers = {}; selected = null;
+  store.set("kiroku.ids", ids); store.set("kiroku.selected", null); saveLayout(); render();
 };
 $("addDiv").onclick = () => {
   const key = `div:${Date.now()}`;
@@ -649,8 +813,8 @@ $("input").addEventListener("keydown", (e) => {
 });
 $("input").addEventListener("paste", () => setTimeout(() => submit($("input").value), 0));
 
-// ?q=<text with links> — lets a Shortcut / bookmarklet open the page pre-loaded.
-// ?tabs — grab every open YouTube tab straight away (bookmark /?tabs for one click).
+// ?q=<text with links>: lets a Shortcut or bookmarklet open the page pre-loaded.
+// ?tabs: grab every open YouTube tab straight away (bookmark /?tabs for one click).
 const params = new URLSearchParams(location.search), q = params.get("q");
 if (q || params.has("tabs")) history.replaceState(null, "", "/");
 if (q) submit(q); else if (params.has("tabs")) { poll(); tabsGo(); } else poll();
