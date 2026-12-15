@@ -21,6 +21,7 @@
             --glow: #0f9f9026; --gold: #b07a12; --blue: #2f6fd6; --ok: #1f9d5c; --warn: #b07a12; --err: #d23b3b; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
   button, input, textarea { font: inherit; color: inherit; }
@@ -212,7 +213,7 @@
     <div class="row">
       <span class="summary" id="summary"></span>
       <span class="meter"><i id="meter" style="width:0"></i></span>
-      <input class="search" id="search" type="search" placeholder="Filter by title or channel" spellcheck="false" title="Press / to search">
+      <input class="search" id="search" type="search" aria-label="Filter videos by title or channel" placeholder="Filter by title or channel" spellcheck="false" title="Press / to search">
       <span class="spacer"></span>
       <span class="group">
         <button class="btn sm ghost" id="copyAll">Copy all</button>
@@ -328,6 +329,7 @@ function dayLabel(d) {
   return new Date(`${d}T12:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
+function clearSearch() { query = ""; const box = document.getElementById("search"); if (box) box.value = ""; }
 const matchesQuery = (id) => {
   if (!query) return true;
   const v = videos[id] || {};
@@ -403,7 +405,7 @@ async function submit(text, { refresh = false, note = "", empty = "No YouTube li
   const fresh = res.ids.filter((i) => !ids.includes(i));
   ids = refresh ? ids : [...ids, ...fresh];
   if (fresh.length) {
-    filter = "all";
+    filter = "all"; clearSearch();
     for (const i of fresh) added[i] ??= today();
     store.set("kiroku.added", added);
     justNow = { ids: fresh, at: Date.now() };
@@ -580,8 +582,12 @@ function stateLine(v) {
 
 function select(id) {
   selected = id; store.set("kiroku.selected", id);
-  lastSig = ""; render();
+  document.querySelectorAll("li.card.sel").forEach((li) => li.classList.remove("sel"));
+  if (id) document.querySelector(`li.card[data-id="${CSS.escape(id)}"]`)?.classList.add("sel");
+  renderDetail();
 }
+const NARROW = matchMedia("(max-width: 1000px)");
+NARROW.addEventListener("change", () => { lastSig = ""; render(); });
 
 function renderDetail() {
   const pane = $("detail");
@@ -594,8 +600,9 @@ function renderDetail() {
   const doc = transcriptOf(v);
   const info = [v.channel, v.duration, v.date].filter(Boolean).map(esc).join("  /  ");
   const keepScroll = pane.querySelector("pre")?.scrollTop || 0;
+  const had = pane.contains(document.activeElement) ? document.activeElement.dataset : null;
   pane.innerHTML = `
-    <a class="hero" href="${url}" target="_blank" rel="noopener" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"></a>
+    <a class="hero" href="${url}" target="_blank" rel="noopener" aria-label="Open on YouTube" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"></a>
     <div class="body">
       <h2><a href="${url}" target="_blank" rel="noopener">${esc(v.title || id)}</a></h2>
       <div class="info">${info}</div>
@@ -610,13 +617,14 @@ function renderDetail() {
       ${doc ? `<pre>${esc(doc)}</pre>` : ""}
     </div>`;
   const pre = pane.querySelector("pre"); if (pre) pre.scrollTop = keepScroll;
+  if (had?.act) pane.querySelector(`button[data-act="${had.act}"]${had.kind ? `[data-kind="${had.kind}"]` : ""}`)?.focus();
 }
 
 let lastSig = "", dragKey = null;
 function render() {
   if (dragKey || document.activeElement?.classList.contains("dname")) { lastSig = ""; return; }
   const sig = JSON.stringify([ids, ids.map((i) => videos[i]?.status), downloads, ffmpeg, markersOn(), marks, filter,
-                              layout, dividers, added, [...nowSet()], query, selected]);
+                              layout, dividers, added, [...nowSet()], query, NARROW.matches]);
   if (sig === lastSig) return;
   lastSig = sig;
   $("empty").hidden = ids.length > 0;
@@ -650,7 +658,7 @@ function render() {
     if (r.type === "day") return `<li class="day">${esc(r.label)}</li>`;
     if (r.type === "divider") return `<li class="divider" data-key="${r.key}">
       <span class="grip" title="Drag to move"></span>
-      <input class="dname" data-key="${r.key}" value="${esc(dividers[r.key])}" placeholder="Name this group" spellcheck="false">
+      <input class="dname" data-key="${r.key}" aria-label="Divider name" value="${esc(dividers[r.key])}" placeholder="Name this group" spellcheck="false">
       <span class="line"></span><span class="dcount">${r.count}</span>
       <button class="icon" data-act="undiv" data-key="${r.key}" title="Remove divider (keeps the videos)">${icon("remove")}</button>
     </li>`;
@@ -665,7 +673,7 @@ function render() {
       `<button class="icon ${mk === k ? "on" : ""}" data-act="mark" data-mark="${k}" data-id="${id}" style="--mk:var(--${k === "pin" ? "gold" : k === "new" ? "blue" : "ok"})" title="${m.title}${mk === k ? " (click to clear)" : ""}">${icon(k)}</button>`).join("") : "";
     return `<li class="card${mk ? ` m-${mk}` : ""}${id === selected ? " sel" : ""}" data-key="${id}" data-id="${id}">
       <span class="grip" title="Drag to move"></span>
-      <a href="${url}" target="_blank" rel="noopener" class="thumb" style="background-image:url(https://i.ytimg.com/vi/${id}/mqdefault.jpg)"></a>
+      <a href="${url}" target="_blank" rel="noopener" class="thumb" aria-label="Open ${esc(v.title || id)} on YouTube" style="background-image:url(https://i.ytimg.com/vi/${id}/mqdefault.jpg)"></a>
       <div class="meta">
         <a class="title" href="${url}" target="_blank" rel="noopener">${esc(v.title || id)}</a>
         <div class="info">${badge}${info || "&nbsp;"}</div>
@@ -675,10 +683,12 @@ function render() {
         <button class="icon" data-act="copy" data-id="${id}" ${doc ? "" : "disabled"} title="Copy transcript">${icon("copy")}</button>
         ${dlButton(id, "video", "Video")}
         ${dlButton(id, "audio", "Audio")}
+        <button class="icon" data-act="txt" data-id="${id}" ${doc ? "" : "disabled"} title="Save transcript as .txt">${icon("txt")}</button>
+        ${v.status === "error" || v.status === "done" ? `<button class="icon" data-act="retry" data-id="${id}" title="Fetch again, ignoring the cache">${icon("retry")}</button>` : ""}
         ${markBtns}
         <button class="icon" data-act="remove" data-id="${id}" title="Remove from list">${icon("remove")}</button>
       </div>
-      ${doc ? `<details class="inline" data-id="${id}"${open.has(id) ? " open" : ""}><summary>Transcript</summary><pre>${esc(doc)}</pre></details>` : ""}
+      ${doc && NARROW.matches ? `<details class="inline" data-id="${id}"${open.has(id) ? " open" : ""}><summary>Transcript</summary><pre>${esc(doc)}</pre></details>` : ""}
     </li>`;
   }).join("");
   renderDetail();
@@ -772,8 +782,10 @@ $("search").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.tar
 
 // Keyboard: Up/Down (or j/k) move the selection, C copies, / searches. Not while typing.
 document.addEventListener("keydown", (e) => {
+  if (!$("list")) return;  // after Quit the page is gone
   const typing = e.target.closest?.("textarea, input");
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest?.("#detail")) return;  // let the transcript scroll with the arrows
   const list = shownIds();
   if (!list.length) return;
   const at = list.indexOf(selected);
@@ -799,7 +811,7 @@ $("quit").onclick = async () => {
     "<p class='empty'><b>Kiroku has stopped</b>Your list is saved. Open the app again to pick up where you left off, and close this tab whenever you like.</p>";
 };
 $("clear").onclick = () => {
-  forget(ids); ids = []; layout = []; dividers = {}; selected = null;
+  forget(ids); ids = []; layout = []; dividers = {}; selected = null; clearSearch();
   store.set("kiroku.ids", ids); store.set("kiroku.selected", null); saveLayout(); render();
 };
 $("addDiv").onclick = () => {
