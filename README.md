@@ -110,6 +110,15 @@ Each video ends up in `downloaded/` as `<title>.mp4` and `<title>.txt`, and all 
 | `--proxy URL` / `--proxy-list FILE` | send requests through a proxy, or rotate through a list |
 | `--no-cache` | ignore cached transcripts |
 | `--update` | update yt-dlp now |
+| `--format json` | print one JSON object per video on stdout instead of using the clipboard |
+
+For scripts, `--format json` prints one JSON object per video to stdout (JSON Lines), with the id, title, channel, upload date, duration, caption language, whether the captions were auto-generated, timed segments, the plain text, and an error code for any video that failed:
+
+```bash
+kiroku --no-video --format json links.txt | jq -r 'select(.status == "ok") | .text'
+```
+
+The fields are described in [docs/json-output.md](docs/json-output.md).
 
 Tip: bind `~/.local/bin/kiroku` to a keyboard shortcut (Shortcuts.app on macOS, your desktop's custom shortcuts on Linux). Copy some links, press the keys, and the transcripts are on your clipboard.
 
@@ -291,6 +300,8 @@ The exe needs the MSYS2 UCRT64 runtime DLLs (`libcurl-4.dll`, `libstdc++-6.dll` 
 --proxy-list FILE    one proxy per line; round-robin with cooldown on 429
 --no-cache           skip disk cache for this run
 --update             force a yt-dlp self-update check now
+--format FMT         text (default) or json: JSON Lines on stdout, one
+                     object per video (see docs/json-output.md)
 -h, --help           this message
 ```
 
