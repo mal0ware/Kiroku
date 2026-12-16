@@ -65,7 +65,7 @@ endif()
 if(KIROKU_BUILD_TESTS)
     enable_testing()
 
-    add_executable(kiroku_tests tests/test_core.cpp tests/test_v2.cpp)
+    add_executable(kiroku_tests tests/test_core.cpp tests/test_v2.cpp tests/test_json.cpp)
     target_link_libraries(kiroku_tests PRIVATE nlohmann_json_vendored)
     # Vendored doctest lives in tests/; mark it SYSTEM so its macro-heavy header
     # doesn't drown the build log in warnings under -Wall/-Wextra or /W4.

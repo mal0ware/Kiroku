@@ -54,17 +54,17 @@ endif
 BIN      := kiroku
 SRC      := src/kiroku.cpp
 TEST_BIN := kiroku_tests
-TEST_SRC := tests/test_core.cpp tests/test_v2.cpp
+TEST_SRC := tests/test_core.cpp tests/test_v2.cpp tests/test_json.cpp
 
 all: $(BIN)
 
-$(BIN): $(SRC) src/core.hpp src/cli.hpp src/deps.hpp src/doc.hpp src/proc.hpp src/transcript.hpp src/ytdlp.hpp
+$(BIN): $(SRC) src/core.hpp src/cli.hpp src/deps.hpp src/doc.hpp src/proc.hpp src/record.hpp src/transcript.hpp src/ytdlp.hpp
 	$(CXX) $(CXXFLAGS) -o $@ $(SRC) $(LDFLAGS)
 
 # The unit tests cover only the pure logic in src/core.hpp, so they need
 # neither libcurl nor any platform LDFLAGS — just the C++ standard library and
 # the vendored headers. This target builds anywhere `make` and a compiler exist.
-$(TEST_BIN): $(TEST_SRC) src/core.hpp src/transcript.hpp src/doc.hpp src/ytdlp.hpp src/proc.hpp src/deps.hpp src/cli.hpp tests/doctest.h
+$(TEST_BIN): $(TEST_SRC) src/core.hpp src/transcript.hpp src/doc.hpp src/record.hpp src/ytdlp.hpp src/proc.hpp src/deps.hpp src/cli.hpp tests/doctest.h
 	$(CXX) $(CXXFLAGS) -o $@ $(TEST_SRC)
 
 test: $(TEST_BIN)

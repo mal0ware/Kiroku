@@ -1,0 +1,16 @@
+================================================================================
+TITLE:    記録のテスト: café, naïve, and 🎬 emoji
+CHANNEL:  Ünïcødé Channel ✓
+DATE:     2026-12-01
+DURATION: 1:02:05
+URL:      https://www.youtube.com/watch?v=Uni_code-01
+TAGS:     日本語, español
+
+DESCRIPTION:
+Línea uno.
+第二行。 "Quoted" and back\slash.
+================================================================================
+
+[0:00] こんにちは world 🌍 Crème brûlée … "quoted" text
+
+[1:01:40] past the hour ✓

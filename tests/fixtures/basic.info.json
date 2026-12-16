@@ -1,0 +1,18 @@
+{
+  "id": "AbCdEfGhIjK",
+  "title": "Building a Tiny Compiler",
+  "channel": "Made Up Channel",
+  "uploader": "madeup",
+  "upload_date": "20260805",
+  "duration": 754,
+  "view_count": 45000,
+  "like_count": 1200,
+  "description": "A made-up video used as a test fixture.\nSecond line.",
+  "tags": ["compilers", "tutorial"],
+  "chapters": [
+    {"start_time": 0, "title": "Intro"},
+    {"start_time": 6.0, "title": "Lexer"}
+  ],
+  "subtitles": {"en": [{"ext": "json3"}]},
+  "automatic_captions": {"en": [{"ext": "json3"}], "en-orig": [{"ext": "json3"}]}
+}

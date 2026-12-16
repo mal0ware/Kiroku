@@ -19,7 +19,12 @@ struct Args {
     int  workers = 4;
     bool no_cache = false, from_stdin = false, help = false;
     bool no_video = false, audio = false, mp3 = false, do_update = false;
+    // "text" (default) or "json". parse_args stores whatever was given;
+    // format_valid() says whether main should accept it.
+    std::string format = "text";
 };
+
+inline bool format_valid(const Args& a) { return a.format == "text" || a.format == "json"; }
 
 using FileExistsFn = bool (*)(const std::string&);
 
@@ -51,6 +56,8 @@ inline const char* USAGE =
     "  --proxy-list FILE    one proxy per line; round-robin with cooldown on 429\n"
     "  --no-cache           skip disk cache for this run\n"
     "  --update             force a yt-dlp self-update check now\n"
+    "  --format FMT         text (default) or json: JSON Lines on stdout, one\n"
+    "                       object per video (see docs/json-output.md)\n"
     "  -h, --help           this message\n";
 
 inline Args parse_args(int argc, char** argv,
@@ -68,6 +75,8 @@ inline Args parse_args(int argc, char** argv,
         else if (s == "--out" && i + 1 < argc)        a.out_dir = argv[++i];
         else if (s == "--proxy" && i + 1 < argc)      a.proxy = argv[++i];
         else if (s == "--proxy-list" && i + 1 < argc) a.proxy_list_path = argv[++i];
+        else if (s == "--format" && i + 1 < argc)     a.format = argv[++i];
+        else if (s.rfind("--format=", 0) == 0)        a.format = s.substr(9);
         else if (s == "--workers" && i + 1 < argc)
             a.workers = std::max(1, std::atoi(argv[++i]));
         else {

@@ -14,6 +14,10 @@ namespace transcript {
 struct Cue {
     double      start_s = 0.0;
     std::string text;
+    // End of the cue in seconds. From the event's dDurationMs when present,
+    // otherwise the next cue's start (or start_s for the last cue). Only the
+    // JSON output uses it; the text transcript is built from start_s alone.
+    double      end_s = -1.0;
 };
 
 struct Chapter {
@@ -23,7 +27,8 @@ struct Chapter {
 
 // Parse yt-dlp's json3 subtitle format: {"events":[{"tStartMs":N,"segs":[{"utf8":...}]}]}.
 // Styling-only events (no segs), empty/whitespace cues, and consecutive
-// duplicates (auto-caption rolling windows) are dropped.
+// duplicates (auto-caption rolling windows) are dropped; a dropped duplicate
+// extends the end time of the cue it repeats.
 inline std::vector<Cue> parse_json3_cues(const core::json& doc) {
     std::vector<Cue> cues;
     if (!doc.contains("events") || !doc["events"].is_array()) return cues;
@@ -50,8 +55,22 @@ inline std::vector<Cue> parse_json3_cues(const core::json& doc) {
         }
         while (!text.empty() && text.back() == ' ') text.pop_back();
         if (text.empty()) continue;
-        if (!cues.empty() && cues.back().text == text) continue;
-        cues.push_back({ev["tStartMs"].get<double>() / 1000.0, std::move(text)});
+        const double start = ev["tStartMs"].get<double>() / 1000.0;
+        const double end =
+            (ev.contains("dDurationMs") && ev["dDurationMs"].is_number())
+                ? start + ev["dDurationMs"].get<double>() / 1000.0
+                : -1.0;
+        if (!cues.empty() && cues.back().text == text) {
+            if (end > cues.back().end_s) cues.back().end_s = end;
+            continue;
+        }
+        cues.push_back({start, std::move(text), end});
+    }
+    for (size_t i = 0; i < cues.size(); ++i) {
+        if (cues[i].end_s >= 0.0) continue;
+        cues[i].end_s = (i + 1 < cues.size() && cues[i + 1].start_s > cues[i].start_s)
+                            ? cues[i + 1].start_s
+                            : cues[i].start_s;
     }
     return cues;
 }

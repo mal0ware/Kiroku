@@ -1,0 +1,10 @@
+{
+  "events": [
+    {"tStartMs": 0, "dDurationMs": 1500, "segs": [{"utf8": "Hello and "}, {"utf8": "welcome."}]},
+    {"tStartMs": 1500, "wpWinPosId": 1},
+    {"tStartMs": 1500, "dDurationMs": 2000, "segs": [{"utf8": "Today we build\na compiler."}]},
+    {"tStartMs": 3500, "dDurationMs": 1000, "segs": [{"utf8": "Today we build a compiler."}]},
+    {"tStartMs": 6000, "dDurationMs": 2500, "segs": [{"utf8": "First, the lexer."}]},
+    {"tStartMs": 9000, "segs": [{"utf8": "It splits text into tokens."}]}
+  ]
+}

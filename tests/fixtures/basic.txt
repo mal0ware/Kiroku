@@ -1,0 +1,18 @@
+================================================================================
+TITLE:    Building a Tiny Compiler
+CHANNEL:  Made Up Channel
+DATE:     2026-08-05
+DURATION: 12:34
+VIEWS:    45000    LIKES: 1200
+URL:      https://www.youtube.com/watch?v=AbCdEfGhIjK
+TAGS:     compilers, tutorial
+CHAPTERS: [0:00] Intro | [0:06] Lexer
+
+DESCRIPTION:
+A made-up video used as a test fixture.
+Second line.
+================================================================================
+
+[0:00] Hello and welcome. Today we build a compiler.
+
+[0:06] First, the lexer. It splits text into tokens.

@@ -20,9 +20,11 @@
 //   --workers N                parallel worker count (default: 4)
 //   --no-cache                 skip the disk cache for this run
 //   --update                   force a yt-dlp self-update check now
+//   --format text|json         json: JSON Lines on stdout (docs/json-output.md)
 //   -h, --help                 print usage and exit
 //
-// Cache: <cache dir>/<video_id>.txt, evicted after CACHE_TTL_DAYS.
+// Cache: <cache dir>/<video_id>.txt (plus <video_id>.json, the structured
+// data --format json needs), evicted after CACHE_TTL_DAYS.
 
 // Must precede ALL includes: curl/curl.h drags in windows.h on Win32, and its
 // min/max macros would otherwise break std::min/std::max.
@@ -58,11 +60,14 @@
 #include "deps.hpp"
 #include "doc.hpp"
 #include "proc.hpp"
+#include "record.hpp"
 #include "transcript.hpp"
 #include "ytdlp.hpp"
 
 #if defined(_WIN32)
   #include <windows.h>
+  #include <fcntl.h>
+  #include <io.h>
   // MSVC names these with leading underscore; MSYS2/mingw uses POSIX names.
   #if !defined(__MINGW32__) && !defined(__MINGW64__)
     #define popen  _popen
@@ -373,6 +378,32 @@ void cache_write_doc(const std::string& video_id, const std::string& document) {
     if (f) f << document;
 }
 
+// <cache>/<id>.json: the record::video_json for the cached document. Written
+// whenever the .txt is, so a later --format json run can reuse the cache.
+static fs::path cache_record_path(const fs::path& dir, const std::string& video_id) {
+    return dir / (video_id + ".json");
+}
+
+std::optional<record::json> cache_read_record(const std::string& video_id) {
+    auto dir = core::cache_dir();
+    if (dir.empty()) return std::nullopt;
+    std::ifstream f(cache_record_path(dir, video_id), std::ios::binary);
+    if (!f) return std::nullopt;
+    record::json v;
+    try { f >> v; } catch (...) { return std::nullopt; }
+    if (!record::cached_video_usable(v, video_id)) return std::nullopt;
+    return v;
+}
+
+void cache_write_record(const std::string& video_id, const record::json& video) {
+    auto dir = core::cache_dir();
+    if (dir.empty() || video.is_null()) return;
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    std::ofstream f(cache_record_path(dir, video_id), std::ios::trunc | std::ios::binary);
+    if (f) f << video.dump(-1, ' ', false, record::json::error_handler_t::replace);
+}
+
 void cache_evict_old() {
     auto dir = core::cache_dir();
     if (dir.empty()) return;
@@ -466,6 +497,8 @@ struct VideoOutcome {
     std::string document;                  // composed .txt content (when ok)
     std::string title;
     std::string video_note;                // non-fatal video-download failure
+    record::json video;                    // record::video_json (when ok)
+    std::string doc_path, media_path;      // absolute, UTF-8; empty when not written
 };
 
 // --print after_move:filepath → last non-empty stdout line. Used to derive
@@ -493,10 +526,24 @@ static fs::path path_from_utf8(const std::string& s) {
 #endif
 }
 
+static std::string path_to_utf8(const fs::path& p) {
+    const std::u8string u = p.u8string();
+    return std::string(u.begin(), u.end());
+}
+
+// For the JSON "files" fields: absolute, so a consumer running elsewhere can
+// open them. Falls back to the path as given if it can't be made absolute.
+static std::string abs_utf8(const fs::path& p) {
+    std::error_code ec;
+    const fs::path a = fs::absolute(p, ec);
+    return path_to_utf8(ec ? p : a);
+}
+
 // Writes `content` to `path` and detects failure: an unopenable stream, or a
 // write/flush error (disk full, permission race, etc.). On failure appends
 // "doc write failed: <path>" to *note (joined with "; " when non-empty).
-static void write_doc_checked(const fs::path& path, const std::string& content,
+// Returns whether the write succeeded.
+static bool write_doc_checked(const fs::path& path, const std::string& content,
                               std::string& note) {
     std::ofstream f(path, std::ios::trunc | std::ios::binary);
     bool ok = false;
@@ -509,6 +556,7 @@ static void write_doc_checked(const fs::path& path, const std::string& content,
         const std::string msg = "doc write failed: " + path.string();
         note = note.empty() ? msg : (note + "; " + msg);
     }
+    return ok;
 }
 
 // Find the phase-1 subtitle file: <workdir>/<id>.<lang>.json3
@@ -557,15 +605,16 @@ VideoOutcome process_video(const std::string& ytdlp_path,
     // Parse info.json.
     const fs::path info_path = workdir / (video_id + ".info.json");
     doc::VideoMeta meta;
+    json info;
     {
         std::ifstream f(info_path, std::ios::binary);
         if (!f) { out.error = ytdlp::Err::ParseFailed; return out; }
-        json info;
         try { f >> info; }
         catch (...) { out.error = ytdlp::Err::ParseFailed; return out; }
         meta = doc::parse_info_json(info);
     }
     if (meta.id.empty()) meta.id = video_id;
+    const doc::VideoMeta parsed_meta = meta;  // before fallbacks, for the JSON record
     out.title = meta.title.empty() ? video_id : meta.title;
     // Keep meta.title in sync: an empty TITLE line makes cache_read_doc's
     // v1-sniff reject the cached entry forever.
@@ -573,16 +622,22 @@ VideoOutcome process_video(const std::string& ytdlp_path,
 
     // Parse subtitles (absence is not fatal: doc says "no transcript available").
     std::string transcript_text;
+    std::vector<transcript::Cue> cues;
+    std::string sub_lang;
     if (auto subs = find_subs_file(workdir, video_id)) {
         std::ifstream f(*subs, std::ios::binary);
         json j;
         try {
             f >> j;
-            transcript_text = transcript::render_transcript(
-                transcript::parse_json3_cues(j), meta.chapters);
-        } catch (...) { /* leave empty */ }
+            cues = transcript::parse_json3_cues(j);
+            transcript_text = transcript::render_transcript(cues, meta.chapters);
+            sub_lang = record::lang_from_subs_filename(
+                path_to_utf8(subs->filename()), video_id);
+        } catch (...) { cues.clear(); transcript_text.clear(); }
     }
     out.document = doc::compose_document(meta, transcript_text);
+    out.video = record::video_json(video_id, parsed_meta, cues, sub_lang,
+                                   record::is_auto_generated(info, sub_lang));
 
     // --sub-langs "en.*,en" can write several <id>.<variant>.json3 files (only
     // one of which was picked above) — sweep all of them, not just that one.
@@ -617,7 +672,10 @@ VideoOutcome process_video(const std::string& ytdlp_path,
                              + ytdlp::error_label(ytdlp::classify_stderr(dl.err));
         } else {
             std::string last = last_nonempty_stdout_line(dl.out);
-            if (!last.empty()) media_path = path_from_utf8(last);
+            if (!last.empty()) {
+                media_path = path_from_utf8(last);
+                out.media_path = abs_utf8(media_path);
+            }
         }
     }
 
@@ -631,7 +689,8 @@ VideoOutcome process_video(const std::string& ytdlp_path,
         doc_path = path_from_utf8(args.out_dir)
                    / path_from_utf8(ytdlp::sanitize_filename(out.title) + ".txt");
     }
-    write_doc_checked(doc_path, out.document, out.video_note);
+    if (write_doc_checked(doc_path, out.document, out.video_note))
+        out.doc_path = abs_utf8(doc_path);
     fs::remove(info_path, ec);
     return out;
 }
@@ -693,14 +752,18 @@ int main(int argc, char** argv) {
         std::cout << cli::USAGE;
         return 0;
     }
-
-    curl_global_init(CURL_GLOBAL_DEFAULT);
-    auto ytdlp_path = ensure_ytdlp();
-    if (!ytdlp_path) {
-        notify("kiroku: yt-dlp unavailable — cannot continue");
-        curl_global_cleanup();
-        return 1;
+    if (!cli::format_valid(args)) {
+        std::cerr << "kiroku: unknown --format '" << args.format
+                  << "' (expected text or json)\n";
+        return 2;
     }
+    // --format json: JSON Lines on stdout, nothing on the clipboard. Status
+    // and progress stay on stderr either way.
+    const bool json_mode = args.format == "json";
+#if defined(_WIN32)
+    // Keep "\n" line ends: text-mode stdout would turn them into "\r\n".
+    if (json_mode) _setmode(_fileno(stdout), _O_BINARY);
+#endif
 
     // --update with no other input is a valid standalone invocation.
     const bool update_only =
@@ -709,7 +772,7 @@ int main(int argc, char** argv) {
 
     // Gather raw input text.
     std::string raw, source;
-    if (!update_only) {
+    auto gather_input = [&]() {
         if (!args.input_file.empty()) {
             std::ifstream f(args.input_file, std::ios::binary);
             std::ostringstream ss;
@@ -738,7 +801,25 @@ int main(int argc, char** argv) {
                 source = "links.txt";
             }
         }
+    };
+
+    curl_global_init(CURL_GLOBAL_DEFAULT);
+    auto ytdlp_path = ensure_ytdlp();
+    if (!ytdlp_path) {
+        notify("kiroku: yt-dlp unavailable — cannot continue");
+        if (json_mode && !update_only) {
+            // Still one record per requested video, so a consumer sees why.
+            gather_input();
+            std::vector<record::json> recs;
+            for (const auto& id : core::extract_video_ids(raw))
+                recs.push_back(record::error_record(id, ytdlp::Err::NoYtdlp));
+            std::cout << record::to_jsonl(recs) << std::flush;
+        }
+        curl_global_cleanup();
+        return 1;
     }
+
+    if (!update_only) gather_input();
 
     auto ids = core::extract_video_ids(raw);
     if (ids.empty() && !update_only) {
@@ -776,7 +857,16 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < ids.size(); ++i) {
         results[i].id = ids[i];
         if (!args.no_cache) {
-            if (auto d = cache_read_doc(ids[i])) {
+            auto d = cache_read_doc(ids[i]);
+            // JSON output also needs the structured sidecar; without it the
+            // video is fetched again (which writes the sidecar).
+            std::optional<record::json> v;
+            if (d && json_mode) {
+                v = cache_read_record(ids[i]);
+                if (!v) d.reset();
+            }
+            if (d) {
+                if (v) results[i].outcome.video = std::move(*v);
                 results[i].outcome.document = std::move(*d);
                 results[i].outcome.title = doc::extract_title(results[i].outcome.document);
                 results[i].from_cache = true;
@@ -818,7 +908,10 @@ int main(int argc, char** argv) {
                                              + ytdlp::error_label(ytdlp::classify_stderr(dl.err));
                         } else {
                             std::string last = last_nonempty_stdout_line(dl.out);
-                            if (!last.empty()) media_path = path_from_utf8(last);
+                            if (!last.empty()) {
+                                media_path = path_from_utf8(last);
+                                slot.outcome.media_path = abs_utf8(media_path);
+                            }
                         }
                     }
                     // Write the .txt next to the media file (same stem, using
@@ -839,12 +932,16 @@ int main(int argc, char** argv) {
                                                                                        : slot.outcome.title)
                                   + ".txt");
                     }
-                    write_doc_checked(doc_path, slot.outcome.document, slot.outcome.video_note);
+                    if (write_doc_checked(doc_path, slot.outcome.document,
+                                          slot.outcome.video_note))
+                        slot.outcome.doc_path = abs_utf8(doc_path);
                 } else {
                     slot.outcome = process_video(ytdlp_path->string(), slot.id,
                                                  args, pool, fmt);
-                    if (slot.outcome.error == ytdlp::Err::None && !args.no_cache)
+                    if (slot.outcome.error == ytdlp::Err::None && !args.no_cache) {
                         cache_write_doc(slot.id, slot.outcome.document);
+                        cache_write_record(slot.id, slot.outcome.video);
+                    }
                 }
                 std::lock_guard l(log_mu);
                 std::cerr << "  [" << (job->index + 1) << "/" << ids.size()
@@ -863,6 +960,20 @@ int main(int argc, char** argv) {
     }
     q.close();
     for (auto& t : workers) t.join();
+
+    if (json_mode) {
+        std::vector<record::json> recs;
+        recs.reserve(results.size());
+        for (const auto& slot : results) {
+            if (slot.outcome.error != ytdlp::Err::None)
+                recs.push_back(record::error_record(slot.id, slot.outcome.error));
+            else
+                recs.push_back(record::ok_record(
+                    slot.outcome.video, slot.from_cache, slot.outcome.doc_path,
+                    slot.outcome.media_path, record::split_notes(slot.outcome.video_note)));
+        }
+        std::cout << record::to_jsonl(recs) << std::flush;
+    }
 
     // Merged clipboard blob + summary, input order preserved.
     std::string blob;
@@ -886,13 +997,15 @@ int main(int argc, char** argv) {
         ++ok;
     }
 
-    if (ok > 0) write_clipboard(blob);
+    if (ok > 0 && !json_mode) write_clipboard(blob);
 
     std::ostringstream summary;
     if (ids.empty())      summary << "update check only";
     else if (ok == 0)     summary << "all " << ids.size() << " failed";
     else                  summary << ok << "/" << ids.size() << " ok — files in "
-                                  << args.out_dir << ", transcripts on clipboard";
+                                  << args.out_dir
+                                  << (json_mode ? ", JSON on stdout"
+                                                : ", transcripts on clipboard");
     if (media_failed > 0) summary << ", " << media_failed << " media failed";
     if (doc_failed > 0)   summary << ", " << doc_failed << " doc-writes failed";
     if (!failures.empty()) {
