@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -71,10 +72,15 @@ inline std::string plain_text(const std::vector<transcript::Cue>& cues) {
     return out;
 }
 
+// Times beyond this many seconds (about 31 years) can't be real caption or
+// chapter times, and would overflow the millisecond rounding below.
+constexpr double MAX_SECONDS = 1e9;
+
 // Seconds rounded to milliseconds, so floating-point noise from ms/1000.0
-// never reaches the output.
-inline double secs(double s) {
-    return static_cast<double>(static_cast<long long>(s * 1000.0 + (s < 0 ? -0.5 : 0.5))) / 1000.0;
+// never reaches the output. NaN, infinite and out-of-range values become null.
+inline json secs(double s) {
+    if (!std::isfinite(s) || std::fabs(s) > MAX_SECONDS) return nullptr;
+    return std::round(s * 1000.0) / 1000.0;
 }
 
 inline json str_or_null(const std::string& s) { return s.empty() ? json(nullptr) : json(s); }
@@ -120,11 +126,21 @@ inline json video_json(const std::string& video_id,
     return v;
 }
 
-// A cached video_json is usable only if it was written by this schema version
-// and is for the requested video.
+// A cached video_json is usable only if it was written by this schema version,
+// is for the requested video, and has the transcript fields with the right
+// types. Anything else (a corrupt or hand-edited file) means refetch. Never
+// throws.
 inline bool cached_video_usable(const json& v, const std::string& video_id) {
-    return v.is_object() && v.value("schema_version", 0) == SCHEMA_VERSION &&
-           v.contains("id") && v["id"].is_string() && v["id"] == video_id;
+    if (!v.is_object()) return false;
+    auto has = [&](const char* k, json::value_t t) {
+        auto it = v.find(k);
+        return it != v.end() && it->type() == t;
+    };
+    const auto ver = v.find("schema_version");
+    if (ver == v.end() || !ver->is_number_integer()) return false;
+    if (ver->get<long long>() != SCHEMA_VERSION) return false;
+    return has("id", json::value_t::string) && v["id"].get<std::string>() == video_id &&
+           has("segments", json::value_t::array) && has("text", json::value_t::string);
 }
 
 // A successful record: video_json plus the per-run fields. Empty paths become
@@ -181,13 +197,39 @@ inline std::vector<std::string> split_notes(const std::string& notes) {
     return out;
 }
 
+// The JSON text with U+0085, U+2028 and U+2029 written as \u escapes. JSON
+// allows them raw inside strings, but line splitters such as Python's
+// str.splitlines() treat them as line breaks. They can only occur inside
+// strings in dump() output, and in valid UTF-8 these byte sequences can't be
+// part of another character, so a byte-level replace is safe.
+inline std::string escape_line_separators(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c == 0xC2 && i + 1 < s.size() && static_cast<unsigned char>(s[i + 1]) == 0x85) {
+            out += "\\u0085";
+            i += 1;
+        } else if (c == 0xE2 && i + 2 < s.size() &&
+                   static_cast<unsigned char>(s[i + 1]) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 2]) == 0xA8 ||
+                    static_cast<unsigned char>(s[i + 2]) == 0xA9)) {
+            out += static_cast<unsigned char>(s[i + 2]) == 0xA8 ? "\\u2028" : "\\u2029";
+            i += 2;
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
 // One compact JSON object per line, input order, "\n" after each. Invalid
 // UTF-8 (which YouTube metadata occasionally carries) is replaced with U+FFFD
 // rather than aborting the whole batch.
 inline std::string to_jsonl(const std::vector<json>& records) {
     std::string out;
     for (const auto& r : records) {
-        out += r.dump(-1, ' ', false, json::error_handler_t::replace);
+        out += escape_line_separators(r.dump(-1, ' ', false, json::error_handler_t::replace));
         out += '\n';
     }
     return out;

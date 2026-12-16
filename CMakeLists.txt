@@ -67,6 +67,9 @@ if(KIROKU_BUILD_TESTS)
 
     add_executable(kiroku_tests tests/test_core.cpp tests/test_v2.cpp tests/test_json.cpp)
     target_link_libraries(kiroku_tests PRIVATE nlohmann_json_vendored)
+    # Absolute fixture path, so ctest and a bare run both find tests/fixtures.
+    target_compile_definitions(kiroku_tests PRIVATE
+        KIROKU_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
     # Vendored doctest lives in tests/; mark it SYSTEM so its macro-heavy header
     # doesn't drown the build log in warnings under -Wall/-Wextra or /W4.
     target_include_directories(kiroku_tests SYSTEM PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

@@ -9,7 +9,10 @@
 #include "../src/record.hpp"
 #include "../src/transcript.hpp"
 
+#include <cmath>
+#include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -20,11 +23,22 @@ using rjson = record::json;  // insertion-ordered; what the records are built fr
 
 namespace {
 
-std::filesystem::path fixture(const std::string& name) {
-    // __FILE__ is relative to the repo root under make and absolute under
-    // CMake; both resolve from the directory the tests normally run in.
-    return std::filesystem::path(__FILE__).parent_path() / "fixtures" / name;
+// The fixture directory, so the tests pass from any working directory:
+//   1. $KIROKU_FIXTURE_DIR at run time, if set;
+//   2. KIROKU_FIXTURE_DIR, an absolute path the Makefile and CMake build in;
+//   3. next to this source file, as a last resort for a bare compile (only
+//      right when __FILE__ is absolute or the tests run from the repo root).
+std::filesystem::path fixture_dir() {
+    if (const char* env = std::getenv("KIROKU_FIXTURE_DIR"); env && *env)
+        return env;
+#if defined(KIROKU_FIXTURE_DIR)
+    return KIROKU_FIXTURE_DIR;
+#else
+    return std::filesystem::path(__FILE__).parent_path() / "fixtures";
+#endif
 }
+
+std::filesystem::path fixture(const std::string& name) { return fixture_dir() / name; }
 
 std::string read_file(const std::string& name) {
     std::ifstream f(fixture(name), std::ios::binary);
@@ -252,6 +266,23 @@ TEST_CASE("cached sidecar is reused only for the same id and schema version") {
     rjson v = build("basic", true).video;
     CHECK(record::cached_video_usable(v, "AbCdEfGhIjK"));
     CHECK_FALSE(record::cached_video_usable(v, "Other_id_00"));
+
+    // Corrupt sidecars are rejected without throwing, so the video is refetched.
+    for (const char* bad : {
+             R"({"schema_version":"1","id":"AbCdEfGhIjK","segments":[],"text":""})",
+             R"({"schema_version":1.5,"id":"AbCdEfGhIjK","segments":[],"text":""})",
+             R"({"schema_version":null,"id":"AbCdEfGhIjK","segments":[],"text":""})",
+             R"({"schema_version":[1],"id":"AbCdEfGhIjK","segments":[],"text":""})",
+             R"({"schema_version":1,"id":42,"segments":[],"text":""})",
+             R"({"schema_version":1,"id":"AbCdEfGhIjK","segments":"x","text":""})",
+             R"({"schema_version":1,"id":"AbCdEfGhIjK","segments":[]})",
+             R"({"id":"AbCdEfGhIjK","segments":[],"text":""})",
+             R"("just a string")"}) {
+        CAPTURE(bad);
+        bool usable = true;
+        CHECK_NOTHROW(usable = record::cached_video_usable(rjson::parse(bad), "AbCdEfGhIjK"));
+        CHECK_FALSE(usable);
+    }
     v["schema_version"] = record::SCHEMA_VERSION + 1;
     CHECK_FALSE(record::cached_video_usable(v, "AbCdEfGhIjK"));
     CHECK_FALSE(record::cached_video_usable(rjson::array(), "AbCdEfGhIjK"));
@@ -287,4 +318,42 @@ TEST_CASE("parse_args: --format") {
         const char* argv[] = {"kiroku", "--format", "xml"};
         CHECK_FALSE(cli::format_valid(cli::parse_args(3, const_cast<char**>(argv), no_file)));
     }
+}
+
+TEST_CASE("secs: rounds to milliseconds; NaN, infinity and absurd values become null") {
+    CHECK(record::secs(1.23456) == rjson(1.235));
+    CHECK(record::secs(0.0) == rjson(0.0));
+    CHECK(record::secs(-2.5) == rjson(-2.5));
+    CHECK(record::secs(3700.0) == rjson(3700.0));
+    CHECK(record::secs(std::numeric_limits<double>::quiet_NaN()).is_null());
+    CHECK(record::secs(std::numeric_limits<double>::infinity()).is_null());
+    CHECK(record::secs(-std::numeric_limits<double>::infinity()).is_null());
+    CHECK(record::secs(1e300).is_null());
+    CHECK(record::secs(record::MAX_SECONDS * 2).is_null());
+
+    // A json3 time far out of range gives a null start instead of garbage.
+    json doc = json::parse(R"({"events":[{"tStartMs":1e300,"dDurationMs":10,"segs":[{"utf8":"x"}]}]})");
+    const doc::VideoMeta meta;
+    const rjson v = record::video_json("AbCdEfGhIjK", meta, transcript::parse_json3_cues(doc),
+                                       "en", std::nullopt);
+    REQUIRE(v["segments"].size() == 1);
+    CHECK(v["segments"][0]["start"].is_null());
+    CHECK(v["segments"][0]["end"].is_null());
+    CHECK(v["segments"][0]["text"] == "x");
+    CHECK_NOTHROW(record::to_jsonl({v}));
+}
+
+TEST_CASE("to_jsonl escapes U+0085, U+2028 and U+2029 so line splitters see one line per record") {
+    rjson r = record::error_record("AbCdEfGhIjK", ytdlp::Err::Network);
+    r["title"] = "a\xC2\x85" "b\xE2\x80\xA8" "c\xE2\x80\xA9" "d \xE2\x80\xA6 \xC2\xA9";
+    const std::string out = record::to_jsonl({r, r});
+    CHECK(out.find("\xC2\x85") == std::string::npos);
+    CHECK(out.find("\xE2\x80\xA8") == std::string::npos);
+    CHECK(out.find("\xE2\x80\xA9") == std::string::npos);
+    CHECK(out.find(R"(a\u0085b\u2028c\u2029d)") != std::string::npos);
+    // Other non-ASCII stays raw UTF-8 (U+2026 and U+00A9 share lead bytes).
+    CHECK(out.find("\xE2\x80\xA6 \xC2\xA9") != std::string::npos);
+    REQUIRE(lines(out).size() == 2);
+    // Escaping doesn't change the value.
+    CHECK(rjson::parse(lines(out)[0]) == r);
 }

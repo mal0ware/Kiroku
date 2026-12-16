@@ -1,6 +1,6 @@
 # JSON output
 
-`kiroku --format json` prints one JSON object per video to stdout, one per line (JSON Lines). Lines come in the same order as the links in the input, and each ends with `\n`. Progress and the summary still go to stderr, so stdout holds only the records.
+`kiroku --format json` prints one JSON object per video to stdout, one per line (JSON Lines). Lines come in the same order as the links in the input, and each ends with `\n`. Split the output on `\n` only. U+0085, U+2028 and U+2029 inside strings are written as `\u` escapes, so splitters that treat them as line breaks (Python's `str.splitlines()`, for one) still see one record per line. Progress and the summary still go to stderr, so stdout holds only the records.
 
 ```bash
 kiroku --no-video --format json links.txt > videos.jsonl
@@ -57,13 +57,13 @@ The default `--format text` output is unchanged.
 | `language` | string or null | Language code of the caption track used, such as `en`, `en-US` or `en-orig`. Null when there is no transcript. Kiroku asks only for English tracks. |
 | `auto_generated` | boolean or null | `true` for YouTube's speech-recognition captions, `false` for captions the uploader provided. Null when there is no transcript or yt-dlp's metadata doesn't say. |
 | `has_transcript` | boolean | Whether any captions were found. |
-| `segments` | array | The caption cues in order, each `{"start", "end", "text"}`. Times are seconds, rounded to milliseconds. Empty when there is no transcript. |
+| `segments` | array | The caption cues in order, each `{"start", "end", "text"}`. Times are seconds, rounded to milliseconds, or null if YouTube's value is not a finite number below 10^9 seconds. Empty when there is no transcript. |
 | `text` | string | All segment texts joined with single spaces, without timestamps. `""` when there is no transcript. |
 | `description` | string or null | |
 | `tags` | array of strings | Empty when there are none. |
-| `chapters` | array | `{"start", "title"}` for each chapter, start in seconds. |
+| `chapters` | array | `{"start", "title"}` for each chapter, start in seconds (null on the same terms as segment times). |
 | `view_count`, `like_count` | integer or null | |
-| `cached` | boolean | The transcript came from Kiroku's cache rather than a fresh fetch. |
+| `cached` | boolean | The record came from Kiroku's cache rather than a fresh fetch (see "Cache" below). |
 | `files.transcript` | string or null | Absolute path of the `.txt` document written for this video. Null if writing it failed. |
 | `files.media` | string or null | Absolute path of the downloaded video or audio. Null with `--no-video`, or when the download failed. |
 | `warnings` | array of strings | Problems that didn't stop the transcript, such as `"video download failed: network error"` or `"doc write failed: <path>"`. |
@@ -91,7 +91,13 @@ An error record has only these fields. `error.message` is the same short text th
 
 ## Exit status
 
-`0` when at least one video worked, `1` when none did or no links were found (stdout is then empty), `2` for an unknown `--format` value.
+`0` when at least one video worked. `1` when none did: stdout then holds only error records, or nothing at all when no links were found. When yt-dlp is missing, every requested video gets a `ytdlp_missing` record and the exit status is `1`. `2` for an unknown `--format` value, with nothing on stdout.
+
+## Cache
+
+Kiroku caches each video for 7 days in its cache folder (`%LOCALAPPDATA%\kiroku\cache` on Windows, `~/.cache/kiroku` or `$XDG_CACHE_HOME/kiroku` elsewhere). Each video has two files there: `<id>.txt`, the text document, and `<id>.json`, the same fields as an `ok` record minus `status`, `cached`, `files` and `warnings`. Both modes write both files; the `.json` is written to `<id>.json.part` first and then renamed, so a reader never sees half a file.
+
+A JSON run uses a cached video only when both files are there and the `.json` has the current `schema_version`, the right `id`, and `segments` and `text` of the right types. Otherwise it fetches the video again and rewrites both files. That covers caches from Kiroku versions before JSON output, which have only the `.txt`. Text mode reads only the `.txt`. `--no-cache` skips the cache in both modes.
 
 ## Versions
 
@@ -108,7 +114,7 @@ out = subprocess.run(
     ["kiroku", "--no-video", "--format", "json", "links.txt"],
     capture_output=True, text=True, encoding="utf-8",
 ).stdout
-for rec in map(json.loads, out.splitlines()):
+for rec in map(json.loads, out.split("\n")[:-1]):  # the output ends with "\n"
     if rec["status"] == "ok":
         print(rec["id"], rec["channel"], len(rec["segments"]))
     else:

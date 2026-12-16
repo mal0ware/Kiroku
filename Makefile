@@ -64,8 +64,13 @@ $(BIN): $(SRC) src/core.hpp src/cli.hpp src/deps.hpp src/doc.hpp src/proc.hpp sr
 # The unit tests cover only the pure logic in src/core.hpp, so they need
 # neither libcurl nor any platform LDFLAGS — just the C++ standard library and
 # the vendored headers. This target builds anywhere `make` and a compiler exist.
+# Absolute fixture path baked into the tests so they pass from any working
+# directory. `pwd -W` gives a C:/... path under MSYS2, which the native
+# compiler's std::filesystem understands; elsewhere it fails and pwd is used.
+FIXTURE_DIR := $(shell pwd -W 2>/dev/null || pwd)/tests/fixtures
+
 $(TEST_BIN): $(TEST_SRC) src/core.hpp src/transcript.hpp src/doc.hpp src/record.hpp src/ytdlp.hpp src/proc.hpp src/deps.hpp src/cli.hpp tests/doctest.h
-	$(CXX) $(CXXFLAGS) -o $@ $(TEST_SRC)
+	$(CXX) $(CXXFLAGS) -DKIROKU_FIXTURE_DIR='"$(FIXTURE_DIR)"' -o $@ $(TEST_SRC)
 
 test: $(TEST_BIN)
 	./$(TEST_BIN)

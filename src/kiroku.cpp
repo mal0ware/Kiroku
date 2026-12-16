@@ -387,12 +387,18 @@ static fs::path cache_record_path(const fs::path& dir, const std::string& video_
 std::optional<record::json> cache_read_record(const std::string& video_id) {
     auto dir = core::cache_dir();
     if (dir.empty()) return std::nullopt;
-    std::ifstream f(cache_record_path(dir, video_id), std::ios::binary);
-    if (!f) return std::nullopt;
-    record::json v;
-    try { f >> v; } catch (...) { return std::nullopt; }
-    if (!record::cached_video_usable(v, video_id)) return std::nullopt;
-    return v;
+    // Any problem with the file (unreadable, not JSON, wrong shape) is a
+    // cache miss: the video is fetched again and the sidecar rewritten.
+    try {
+        std::ifstream f(cache_record_path(dir, video_id), std::ios::binary);
+        if (!f) return std::nullopt;
+        record::json v;
+        f >> v;
+        if (!record::cached_video_usable(v, video_id)) return std::nullopt;
+        return v;
+    } catch (...) {
+        return std::nullopt;
+    }
 }
 
 void cache_write_record(const std::string& video_id, const record::json& video) {
@@ -400,8 +406,23 @@ void cache_write_record(const std::string& video_id, const record::json& video) 
     if (dir.empty() || video.is_null()) return;
     std::error_code ec;
     fs::create_directories(dir, ec);
-    std::ofstream f(cache_record_path(dir, video_id), std::ios::trunc | std::ios::binary);
-    if (f) f << video.dump(-1, ' ', false, record::json::error_handler_t::replace);
+    // Write to <id>.json.part, then rename over <id>.json, so a reader never
+    // sees a half-written file. Ids are deduplicated per run, so no two
+    // workers share a .part name.
+    const fs::path final_path = cache_record_path(dir, video_id);
+    fs::path part = final_path;
+    part += ".part";
+    bool ok = false;
+    {
+        std::ofstream f(part, std::ios::trunc | std::ios::binary);
+        if (f) {
+            f << video.dump(-1, ' ', false, record::json::error_handler_t::replace);
+            f.flush();
+            ok = static_cast<bool>(f);
+        }
+    }
+    if (ok) fs::rename(part, final_path, ec);
+    if (!ok || ec) fs::remove(part, ec);
 }
 
 void cache_evict_old() {
