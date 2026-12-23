@@ -22,10 +22,6 @@ Installing the CLI still means downloading a release binary or building from sou
 
 Kiroku only picks out single-video links, and it calls yt-dlp with `--no-playlist`. Pasting a playlist link should expand to its videos first, in both the CLI and the web UI. Watch Later is a private list, so it would need the browser's cookies and comes after public playlists.
 
-### JSON output from the CLI (S)
-
-`--format json` would print one record per video (id, title, URL, transcript, error) so scripts can use the results without parsing the text format. A matching option to print the merged transcripts to stdout, for use in pipes, belongs with it.
-
 ## Later
 
 ### Local transcription with Whisper (L)
@@ -42,7 +38,7 @@ The catch is speed against accuracy. Estimates on Apple Silicon:
 
 The small models are fast but not accurate enough for long videos, and the accurate model is too slow for them. So this only makes sense as an opt-in fallback for short and medium videos, off by default, used when captions are missing or the IP is blocked.
 
-### Working with LLMs (M, after JSON output)
+### Working with LLMs (M)
 
 - Split a large batch at a token limit, on video boundaries, so it fits a model's context window.
 - Wrap the output in a prompt read from a file.
@@ -50,7 +46,6 @@ The small models are fast but not accurate enough for long videos, and the accur
 
 ### Build and test upkeep
 
-- Run the web UI tests on macOS and Windows in CI. They run on Linux only today.
 - Add `clang-format` and `clang-tidy` checks.
 - Add an ASan/UBSan job for the C++ tests.
 

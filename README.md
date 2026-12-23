@@ -11,21 +11,19 @@
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-555)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="assets/screenshot.png" width="820" alt="The Kiroku web UI with three fetched videos">
+<img src="assets/screenshot.png" width="820" alt="The Kiroku page with a list of fetched videos">
 
 </div>
 
-Kiroku takes any text with YouTube links in it (a list, a chat log, your open browser tabs) and gives you back:
+Paste any text with links in it, or grab the videos open in your browser tabs. You get:
 
-- the full transcript of each video, with timestamps and a metadata header, ready to paste into Claude or another LLM
+- each transcript with timestamps, title, channel and description
 - the video as an mp4, or just the audio
-- one merged copy of every transcript, already on your clipboard
+- every transcript merged into one copy on your clipboard
 
-Kiroku (記録) is Japanese for a record. The project was called ytmerge until November 2026, and the old GitHub address still redirects here.
+It runs on your own machine on top of [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Kiroku fetches and keeps up to date.
 
-It runs on your own machine. Everything goes through [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Kiroku downloads and keeps up to date for you.
-
-There are two ways to use it: an app that opens a page in your browser (easiest, nothing to install first) and a command-line tool.
+Kiroku (記録) is Japanese for a record. It was called ytmerge until November 2026, and the old GitHub address still redirects here.
 
 ## Download
 
@@ -36,17 +34,17 @@ There are two ways to use it: an app that opens a page in your browser (easiest,
 | Mac with an Intel chip | [Kiroku-App-macOS-Intel.zip](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-macOS-Intel.zip) |
 | Linux (x86_64) | [Kiroku-App-Linux-x86_64.tar.gz](https://github.com/mal0ware/Kiroku/releases/latest/download/Kiroku-App-Linux-x86_64.tar.gz) |
 
-Unzip it and open Kiroku. A page opens in your browser at `http://localhost:8765`, and you paste links into it. You don't need Python, git or a terminal.
+Unpack it and open Kiroku. A page opens at `http://localhost:8765`, and you paste links into it. You don't need Python, git or a terminal. There is also a [command-line tool](#command-line).
 
-Kiroku isn't code-signed, so your computer will ask once whether you trust it:
+Kiroku isn't code-signed, so your computer asks once whether you trust it:
 
-- **Windows.** If you see "Windows protected your PC", click **More info**, then **Run anyway**.
-- **macOS.** The first time you open it, macOS says it can't check the app. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Kiroku. If you're comfortable in Terminal, `xattr -dr com.apple.quarantine Kiroku.app` does the same thing.
-- **Linux.** Unpack it and run `./Kiroku` from a terminal.
+- **Windows:** if you see "Windows protected your PC", click **More info**, then **Run anyway**.
+- **macOS:** open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Kiroku. In Terminal, `xattr -dr com.apple.quarantine Kiroku.app` does the same thing.
+- **Linux:** run `./Kiroku` from a terminal.
 
-Kiroku has no window of its own. It keeps running in the background after you close the tab, so `http://localhost:8765` brings the page back. The **Quit** button at the top of the page stops it.
+The app has no window of its own and keeps running after you close the tab. `http://localhost:8765` brings the page back, and **Quit** at the top of the page stops it.
 
-Video downloads need ffmpeg, which you install once: `winget install ffmpeg` on Windows, `brew install ffmpeg` on a Mac, `sudo apt install ffmpeg` on Ubuntu or Debian. Transcripts and audio work without it.
+Video downloads need ffmpeg: `winget install ffmpeg` on Windows, `brew install ffmpeg` on a Mac, `sudo apt install ffmpeg` on Ubuntu or Debian. Transcripts and audio work without it.
 
 ## Web UI
 
@@ -63,7 +61,7 @@ On Windows, run `python web\server.py` instead. The clone is the version to use 
 On the page you can:
 
 - paste links into the box, and fetching starts right away
-- click **Grab my YouTube tabs** to pull in every YouTube video open in Opera GX, Chrome, Brave, Edge or Vivaldi (this works on every system; on Windows, add the small tabs extension to get the tabs open right now instead of a slightly older list; setup is under *Web UI in depth* below)
+- click **Grab my YouTube tabs** to pull in every YouTube video open in Opera GX, Chrome, Brave, Edge or Vivaldi (this works on every system except Opera GX on Linux; on Windows, add the small tabs extension to get the tabs open right now instead of a slightly older list; setup is under *Web UI in depth* below)
 - copy, download or save each transcript, video or audio on its own, or all of them at once
 - keep your list between visits, sorted by the day you added things, with your own named dividers and drag-to-reorder
 - turn on **Markers** to pin videos for later, flag ones you haven't watched, and mark ones you're done with
@@ -74,7 +72,7 @@ To have it start at login on a Mac, run `./kiroku-web install` from a clone (it 
 
 ### Install
 
-Ready-made binaries for Linux, macOS (Apple Silicon) and Windows are on the [releases page](https://github.com/mal0ware/Kiroku/releases/latest). Download one, unpack it, and put `kiroku` somewhere on your PATH. Or build it yourself:
+Ready-made binaries for Linux, macOS (Apple Silicon) and Windows are on the [releases page](https://github.com/mal0ware/Kiroku/releases/latest). Download one, unpack it, and put `kiroku` somewhere on your PATH. The released binaries are older than `master`: `--format json` below is only in a build from source until the next release. Or build it yourself (on a Mac, `install.sh` needs [Homebrew](https://brew.sh) and the Xcode Command Line Tools first):
 
 **macOS / Linux**
 
@@ -360,7 +358,7 @@ Your options:
 
 `./refresh-proxies.sh` writes about 100 fresh public proxies to `~/.cache/kiroku/proxies.txt`. Expect most of them to be dead or blocked; often only 5 to 30% reach YouTube, which is what the rotation is built for. Lists go stale within hours, so re-run it now and then. Public proxies are untrusted: HTTPS protects the content, and Kiroku sends no credentials, but they can see which URLs you request.
 
-More reliable options: a rotating residential proxy such as Webshare (about $1/month, one URL that rotates IPs for you), or your VPN's SOCKS endpoint if it has one (Mullvad, ProtonVPN and others).
+More reliable options: a rotating residential proxy such as Webshare (one URL that rotates IPs for you), or your VPN's SOCKS endpoint if it has one (Mullvad, ProtonVPN and others).
 
 Browser cookies don't help here; the limit is on the IP whether you're signed in or not.
 
